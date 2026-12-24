@@ -546,7 +546,9 @@ async function update() {
     palette = colours;
     find("status").textContent = "";
     const pairs = findPairs();
-    poster = { background: pairs[0].background, text: pairs[0].text };
+    // Start the poster on a pair that works for small text too
+    const first = pairs.find((pair) => pair.ratio >= 4.5);
+    poster = { background: first.background, text: first.text };
     drawPalette();
     drawResults(pairs);
     drawPoster();
