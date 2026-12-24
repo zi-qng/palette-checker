@@ -62,6 +62,33 @@
   }
   #hex-error { margin-top: 0.5rem; font-weight: 600; color: #9b1c1c; }
 
+  /* Colour wheel */
+  .choose { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: center; margin-top: 0.9rem; }
+  .choose .colour-row { margin-top: 0; }
+  .choose-side { display: grid; gap: 1.1rem; flex: 1 1 15rem; min-width: 0; }
+  #big-wheel {
+    position: relative; flex: none; width: 13.5rem; height: 13.5rem; border-radius: 50%;
+    cursor: crosshair; touch-action: none;
+    background:
+      radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)),
+      conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  }
+  #shade { position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: 0; }
+  #handle {
+    position: absolute; width: 1.6rem; height: 1.6rem; margin: -0.8rem; border-radius: 50%;
+    border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink);
+  }
+  .bright { font-size: 0.95rem; display: block; }
+  #bright {
+    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 1.4rem; margin: 0.4rem 0 0;
+    border: 2px solid var(--ink); background: linear-gradient(to right, #000, var(--full, #fff)); cursor: pointer;
+  }
+  #bright::-webkit-slider-thumb { -webkit-appearance: none; width: 0.85rem; height: 1.9rem; background: #fff; border: 3px solid var(--ink); }
+  #bright::-moz-range-thumb { width: 0.5rem; height: 1.6rem; border-radius: 0; background: #fff; border: 3px solid var(--ink); }
+  .quick { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .plain { height: 2.75rem; padding: 0 0.9rem; border: 2px solid var(--ink); background: none; font-weight: 600; }
+  .plain:hover { background: var(--paper); }
+
   /* Palette types */
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   legend { padding: 0; }
@@ -79,7 +106,7 @@
   .wheel { position: relative; width: 2.75rem; height: 2.75rem; }
   .wheel::before {
     content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(#e5484d, #f0c000, #3aa655, #2aa7b8, #3b62d9, #a03cc0, #e5484d);
+    background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
     -webkit-mask: radial-gradient(closest-side, transparent 64%, #000 66%);
     mask: radial-gradient(closest-side, transparent 64%, #000 66%);
   }
@@ -177,9 +204,25 @@
     <div class="work">
       <section>
         <h2><label for="hex">Your colour</label></h2>
-        <div class="colour-row">
-          <input type="color" id="picker" value="#7b2d8e" aria-label="Pick a colour">
-          <input type="text" id="hex" value="#7B2D8E" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="hex-error">
+        <p class="quiet">Drag on the wheel, or paste a code.</p>
+        <div class="choose">
+          <div id="big-wheel" role="slider" tabindex="0" aria-label="Colour wheel. Left and right change the colour, up and down change how strong it is." aria-valuemin="0" aria-valuemax="360">
+            <div id="shade"></div>
+            <div id="handle"></div>
+          </div>
+          <div class="choose-side">
+            <div class="colour-row">
+              <input type="color" id="picker" value="#7b2d8e" aria-label="Open your computer's colour picker" title="Open your computer's colour picker">
+              <input type="text" id="hex" value="#7B2D8E" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="hex-error">
+            </div>
+            <label class="bright">Brightness
+              <input type="range" id="bright" min="0" max="100" value="56">
+            </label>
+            <div class="quick">
+              <button class="plain" id="dropper" type="button" hidden>Pick from screen</button>
+              <button class="plain" id="random" type="button">Surprise me</button>
+            </div>
+          </div>
         </div>
         <p id="hex-error" role="alert" hidden>Use 6 characters from 0–9 and A–F, like 7B2D8E.</p>
       </section>
@@ -225,13 +268,13 @@
 // ---------------------------------------------------------------
 
 // Each type has a name for people, an explanation, and the angles
-// where its dots sit on the little colour wheel.
+// between its dots and your colour on the little colour wheel.
 const MODES = {
-  "monochrome": { label: "Monochrome", angles: [285], meaning: "One colour, lighter to darker. Calm and hard to get wrong." },
-  "analogic":   { label: "Analogic", angles: [255, 285, 315], meaning: "Neighbours on the colour wheel, like purple, pink and red. Soft and blended." },
-  "complement": { label: "Complement", angles: [105, 285], meaning: "Built around the opposite colour on the wheel. Bold." },
-  "triad":      { label: "Triad", angles: [45, 165, 285], meaning: "Three colours spaced evenly around the wheel. Bright and playful." },
-  "quad":       { label: "Quad", angles: [15, 105, 195, 285], meaning: "Four colours spaced around the wheel. The most variety, and the hardest to balance." },
+  "monochrome": { label: "Monochrome", angles: [0], meaning: "One colour, lighter to darker. Calm and hard to get wrong." },
+  "analogic":   { label: "Analogic", angles: [-30, 0, 30], meaning: "Neighbours on the colour wheel, like purple, pink and red. Soft and blended." },
+  "complement": { label: "Complement", angles: [0, 180], meaning: "Built around the opposite colour on the wheel. Bold." },
+  "triad":      { label: "Triad", angles: [0, 120, 240], meaning: "Three colours spaced evenly around the wheel. Bright and playful." },
+  "quad":       { label: "Quad", angles: [0, 90, 180, 270], meaning: "Four colours spaced around the wheel. The most variety, and the hardest to balance." },
 };
 
 // What the page currently shows
@@ -320,6 +363,73 @@ function findPairs() {
   return pairs.sort((a, b) => usesPlain(a) - usesPlain(b) || b.ratio - a.ratio);
 }
 
+// --- The colour wheel ------------------------------------------
+// The wheel stores a colour as three numbers:
+//   hue: the angle around the wheel, 0 to 360
+//   strength: how far from the white centre, 0 to 1
+//   bright: the slider, 0 (black) to 1
+let wheel = { hue: 288, strength: 0.68, bright: 0.56 };
+
+function wheelToHex({ hue, strength, bright }) {
+  const channel = (n) => {
+    const k = (n + hue / 60) % 6;
+    const value = bright - bright * strength * Math.max(0, Math.min(k, 4 - k, 1));
+    return Math.round(value * 255).toString(16).padStart(2, "0");
+  };
+  return ("#" + channel(5) + channel(3) + channel(1)).toUpperCase();
+}
+
+function hexToWheel(hexCode) {
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(hexCode.slice(i, i + 2), 16) / 255);
+  const most = Math.max(red, green, blue);
+  const range = most - Math.min(red, green, blue);
+  let hue = wheel.hue;                        // greys have no hue, so keep the last one
+  if (range > 0) {
+    if (most === red) hue = 60 * ((green - blue) / range);
+    else if (most === green) hue = 60 * ((blue - red) / range + 2);
+    else hue = 60 * ((red - green) / range + 4);
+    hue = (hue + 360) % 360;
+  }
+  return { hue: hue, strength: most > 0 ? range / most : wheel.strength, bright: most };
+}
+
+function drawWheel() {
+  const hexCode = wheelToHex(wheel);
+  const angle = wheel.hue * Math.PI / 180;
+  find("handle").style.left = 50 + 50 * wheel.strength * Math.sin(angle) + "%";
+  find("handle").style.top = 50 - 50 * wheel.strength * Math.cos(angle) + "%";
+  find("handle").style.background = hexCode;
+  find("shade").style.opacity = 1 - wheel.bright;
+  find("bright").value = Math.round(wheel.bright * 100);
+  find("bright").style.setProperty("--full", wheelToHex({ ...wheel, bright: 1 }));
+  find("big-wheel").setAttribute("aria-valuenow", Math.round(wheel.hue));
+  find("big-wheel").setAttribute("aria-valuetext", `${hexCode}, strength ${Math.round(wheel.strength * 100)}%`);
+  find("modes").style.setProperty("--hue", wheel.hue + "deg");
+}
+
+// While you drag, only the picker changes. The API is asked for a
+// palette once you stop, so it doesn't get hundreds of requests.
+let settleTimer;
+function moveWheel(change, wait) {
+  wheel = { ...wheel, ...change };
+  drawWheel();
+  const hexCode = wheelToHex(wheel);
+  find("hex").value = hexCode;
+  find("picker").value = hexCode.toLowerCase();
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => setBase(hexCode, true), wait);
+}
+
+function pointOnWheel(event) {
+  const box = find("big-wheel").getBoundingClientRect();
+  const x = event.clientX - box.left - box.width / 2;
+  const y = event.clientY - box.top - box.height / 2;
+  moveWheel({
+    hue: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360,
+    strength: Math.min(1, Math.hypot(x, y) / (box.width / 2)),
+  }, 250);
+}
+
 // --- Drawing the page ------------------------------------------
 
 function drawModes() {
@@ -335,7 +445,7 @@ function drawModes() {
     const wheel = make("div", "wheel");
     for (const angle of info.angles) {
       const dot = make("i");
-      dot.style.transform = `rotate(${angle}deg) translateY(-1.13rem)`;
+      dot.style.transform = `rotate(calc(var(--hue, 288deg) + ${angle}deg)) translateY(-1.13rem)`;
       wheel.append(dot);
     }
     const words = make("div");
@@ -457,7 +567,8 @@ async function update() {
 
 // --- Listen for the person using the page ----------------------
 
-function setBase(text) {
+function setBase(text, fromWheel) {
+  clearTimeout(settleTimer);
   const cleaned = "#" + text.trim().replace(/^#/, "").toUpperCase();
   const valid = isHex(cleaned);
   find("hex-error").hidden = valid;
@@ -465,6 +576,10 @@ function setBase(text) {
   if (!valid) return;
   find("hex").value = cleaned;
   find("picker").value = cleaned.toLowerCase();
+  if (!fromWheel) {
+    wheel = hexToWheel(cleaned);
+    drawWheel();
+  }
   if (cleaned === base) return;
   base = cleaned;
   update();
@@ -472,6 +587,44 @@ function setBase(text) {
 
 find("picker").addEventListener("change", (event) => setBase(event.target.value));
 find("hex").addEventListener("change", (event) => setBase(event.target.value));
+
+find("big-wheel").addEventListener("pointerdown", (event) => {
+  find("big-wheel").setPointerCapture(event.pointerId);
+  pointOnWheel(event);
+});
+find("big-wheel").addEventListener("pointermove", (event) => {
+  if (find("big-wheel").hasPointerCapture(event.pointerId)) pointOnWheel(event);
+});
+find("big-wheel").addEventListener("keydown", (event) => {
+  const steps = {
+    ArrowRight: { hue: (wheel.hue + 3) % 360 },
+    ArrowLeft: { hue: (wheel.hue + 357) % 360 },
+    ArrowUp: { strength: Math.min(1, wheel.strength + 0.03) },
+    ArrowDown: { strength: Math.max(0, wheel.strength - 0.03) },
+  };
+  if (!steps[event.key]) return;
+  event.preventDefault();
+  moveWheel(steps[event.key], 500);
+});
+find("bright").addEventListener("input", (event) => moveWheel({ bright: event.target.value / 100 }, 250));
+
+find("random").addEventListener("click", () => moveWheel({
+  hue: Math.random() * 360,
+  strength: 0.45 + Math.random() * 0.5,
+  bright: 0.4 + Math.random() * 0.5,
+}, 0));
+
+// Only some browsers, such as Chrome and Edge, can pick from the screen
+if ("EyeDropper" in window) {
+  find("dropper").hidden = false;
+  find("dropper").addEventListener("click", async () => {
+    try {
+      const result = await new EyeDropper().open();
+      setBase(result.sRGBHex);
+    } catch { /* the person pressed Escape */ }
+  });
+}
+
 find("title-input").addEventListener("input", (event) => {
   find("poster-title").textContent = event.target.value || "Your title";
 });
@@ -481,6 +634,8 @@ find("swap").addEventListener("click", () => {
 });
 
 drawModes();
+wheel = hexToWheel(base);
+drawWheel();
 update();
 </script>
 </body>
