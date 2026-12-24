@@ -4,297 +4,297 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Poster colour checker</title>
-<meta name="description" content="Pick one colour, get a matching palette, and see which pairs people can actually read on a poster.">
+<meta name="description" content="Pick a colour, paint a poster with its palette, and see right away whether people can read it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@100..900&display=swap">
 <style>
-  /* These colours change with the palette. See drawPoster and drawTheme. */
-  :root {
-    --base: #7b2d8e;
-    --accent: #7b2d8e;
-    --poster-bg: #270f2c;
-    --poster-text: #ffffff;
-    --tint: color-mix(in srgb, var(--base) 9%, white);
-    --edge: color-mix(in srgb, var(--base) 24%, white);
-    --ink: color-mix(in srgb, var(--base) 16%, #17141a);
-    --quiet: color-mix(in srgb, var(--base) 14%, #55525c);
-    --display: "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", sans-serif;
-  }
+  /* Registering these as colours lets the browser blend them smoothly */
+  @property --cap { syntax: "<color>"; inherits: true; initial-value: #dcdad4; }
+  @property --on-cap { syntax: "<color>"; inherits: true; initial-value: #161616; }
+  @property --bg { syntax: "<color>"; inherits: true; initial-value: #7b2d8e; }
+  @property --fg { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+  :root { --smooth: cubic-bezier(0.2, 0.7, 0.2, 1); --text: #f3f2ef; --quiet: #b5b3af; --base: #7b2d8e; --on-base: #fff; --cap: #dcdad4; }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: #fff; color: var(--ink);
-    font: 400 1rem/1.5 Figtree, "Avenir Next", "Segoe UI", sans-serif;
-  }
+  body { margin: 0; background: #000; color: var(--text); font: 500 0.95rem/1.4 Onest, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; }
+  html { scroll-behavior: smooth; }
+  /* Soft light in the palette's colours, behind everything */
+  #light { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; will-change: transform; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; opacity: 0.07; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
   button, input { font: inherit; color: inherit; }
-  button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  button { cursor: pointer; border: 0; padding: 0; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
   h1, h2, p { margin: 0; }
-  h1, h2 { font-family: var(--display); font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; }
-  h1 { font-size: 2.6rem; }
-  h2 { font-size: 1.5rem; }
+  h1 { font-size: 2.35rem; font-weight: 700; line-height: 1; letter-spacing: -0.045em; }
+  h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; }
   .quiet { color: var(--quiet); }
   a { color: inherit; text-underline-offset: 0.2em; }
   [hidden] { display: none !important; }
 
-  .page { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
-
-  /* The poster fills the left side */
-  .preview {
-    position: sticky; top: 0; height: 100vh; min-height: 34rem; overflow: hidden;
-    background: var(--poster-bg); color: var(--poster-text);
-    transition: background-color 0.45s, color 0.45s;
+  /* A key you can press. --cap is its colour; the side is a darker mix. */
+  .key {
+    --depth: 6px; --cap: #dcdad4; --on-cap: #161616;
+    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+    min-height: 3.1rem; padding: 0 1.15rem; border-radius: 13px; background: linear-gradient(rgb(255 255 255 / 0.13), rgb(255 255 255 / 0) 60%), var(--cap); color: var(--on-cap);
+    font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    box-shadow:
+      inset 0 1.5px 1px rgb(255 255 255 / 0.4),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      0 var(--depth) 0 color-mix(in srgb, var(--cap) 58%, #0b0b0b),
+      0 calc(var(--depth) + 8px) 18px rgb(0 0 0 / 0.5);
+    margin-bottom: var(--depth);
+    transition: transform 0.22s var(--smooth), box-shadow 0.22s var(--smooth), opacity 0.3s, --cap 0.6s var(--smooth), --on-cap 0.4s;
   }
-  .poster-words { position: relative; padding: clamp(1.75rem, 4vw, 3.75rem); }
-  .poster-title {
-    font-family: var(--display); font-weight: 800; font-stretch: 75%;
-    font-size: clamp(4rem, 10.2vw, 9.5rem); line-height: 0.86; letter-spacing: -0.012em;
-    overflow-wrap: anywhere; text-wrap: balance;
+  .key:hover { transform: translateY(-2px); }
+  .key:active { transition-duration: 0.06s, 0.06s, 0.3s, 0.6s, 0.4s; }
+  .key:active, .key.down, .key:has(input:checked) {
+    transform: translateY(calc(var(--depth) - 1px));
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 0 color-mix(in srgb, var(--cap) 58%, #0b0b0b);
   }
-  .poster-title.long { font-size: clamp(2.8rem, 5.8vw, 5.6rem); line-height: 0.9; }
-  .poster-detail { margin-top: 1.4rem; font-size: clamp(1.05rem, 1.5vw, 1.35rem); font-weight: 500; }
-  #art { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; display: block; overflow: visible; }
-  .verdict {
-    position: absolute; left: 1.25rem; right: 1.25rem; bottom: 1.25rem;
-    display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.25rem;
-    background: #fff; color: var(--ink); border-radius: 1.75rem;
-  }
-  .verdict p { flex: 1; line-height: 1.35; }
-  .verdict b { font-weight: 600; }
+  .key:disabled { opacity: 0.35; cursor: default; transform: none; }
+  .key.dark { --cap: #2b2b2e; --on-cap: #f3f2ef; }
 
-  /* Controls on the right */
-  .side { padding: clamp(1.75rem, 4vw, 3.75rem); max-width: 47rem; }
-  .intro p { margin-top: 0.7rem; max-width: 44ch; font-size: 1.1rem; color: var(--quiet); }
-  .work { display: grid; gap: 3rem; margin-top: 2.75rem; }
-  .work h2 + p { margin-top: 0.35rem; }
+  .machine { display: grid; grid-template-columns: 19rem minmax(0, 1fr) 23.5rem; gap: 1.5rem clamp(1.5rem, 3vw, 3.5rem); padding: 1.75rem clamp(1.25rem, 2.6vw, 2.5rem) 1.5rem; align-items: center; min-height: calc(100vh - 9rem); }
 
-  .choose { display: flex; flex-wrap: wrap; gap: 1.5rem 2.25rem; align-items: center; margin-top: 1.25rem; }
-  .choose-side { display: grid; gap: 1.25rem; flex: 1 1 15rem; min-width: 0; }
+  /* Left: the colour */
+  .choose { display: grid; gap: 1.35rem; }
   #big-wheel {
-    position: relative; flex: none; width: 14rem; height: 14rem; border-radius: 50%;
-    cursor: crosshair; touch-action: none;
-    background:
-      radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)),
-      conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    position: relative; width: 14.5rem; height: 14.5rem; margin: 0.3rem auto; border-radius: 50%; cursor: crosshair; touch-action: none;
+    background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)), conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    box-shadow: 0 0 0 9px rgb(255 255 255 / 0.07), 0 18px 40px rgb(0 0 0 / 0.55);
   }
-  #handle {
-    position: absolute; width: 2.1rem; height: 2.1rem; margin: -1.05rem; border-radius: 50%;
-    border: 4px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
-  }
-  .code {
-    display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem;
-    background: var(--tint); border-radius: 1.75rem;
-  }
-  #picker { width: 2.7rem; height: 2.7rem; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; flex: none; }
+  #handle { position: absolute; width: 2.3rem; height: 2.3rem; margin: -1.15rem; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.6); }
+  .code { display: flex; align-items: center; height: 3.4rem; background: rgb(0 0 0 / 0.42); border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+  .code:has(#hex:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+  #picker { width: 3.6rem; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
   #picker::-webkit-color-swatch-wrapper { padding: 0; }
-  #picker::-webkit-color-swatch { border: 0; border-radius: 50%; }
-  #picker::-moz-color-swatch { border: 0; border-radius: 50%; }
-  #hex { flex: 1; min-width: 0; height: 2.7rem; padding: 0 1rem 0 0; border: 0; background: none; font-size: 1.25rem; font-weight: 600; }
+  #picker::-webkit-color-swatch { border: 0; border-radius: 0; }
+  #picker::-moz-color-swatch { border: 0; border-radius: 0; }
+  #hex { flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0 1rem; font-size: 1.5rem; font-weight: 700; }
   #hex:focus { outline: none; }
-  .code:has(#hex:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-  #hex-error { margin-top: 0.9rem; font-weight: 600; color: #a31621; }
-  .field { display: block; font-weight: 500; }
-  #bright {
-    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 1.1rem; margin: 0.65rem 0 0;
-    border-radius: 1rem; background: linear-gradient(to right, #000, var(--full, #fff)); cursor: pointer;
-  }
-  #bright::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--now, #7b2d8e); border: 4px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.45); }
-  #bright::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--now, #7b2d8e); border: 4px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.45); }
-  .quick { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .soft, .solid { height: 2.7rem; padding: 0 1.15rem; border: 0; border-radius: 1.35rem; font-weight: 600; white-space: nowrap; }
-  .soft { background: var(--tint); }
-  .soft:hover { background: var(--edge); }
-  .solid { background: var(--accent); color: #fff; }
-  .solid:hover { filter: brightness(1.15); }
+  #hex-error { color: #ff9d92; font-size: 0.95rem; }
 
-  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-  legend { padding: 0; }
-  .modes { margin: 0.9rem -0.9rem 0; }
-  .mode {
-    display: grid; grid-template-columns: 2.75rem 1fr; gap: 1.1rem; align-items: center;
-    padding: 0.7rem 0.9rem; border-radius: 1.1rem; cursor: pointer;
-  }
-  .mode input { position: absolute; opacity: 0; pointer-events: none; }
-  .mode:hover { background: color-mix(in srgb, var(--tint) 55%, white); }
-  .mode:has(:checked) { background: var(--tint); }
-  .mode:has(:focus-visible) { outline: 3px solid var(--accent); }
-  .mode strong { display: block; font-weight: 600; font-size: 1.05rem; line-height: 1.3; }
-  .mode span { display: block; line-height: 1.4; color: var(--quiet); }
-  .wheel { position: relative; width: 2.75rem; height: 2.75rem; }
-  .wheel::before {
-    content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(#f0525a, #f7d154, #58c472, #4cc9d6, #5b73e8, #d568d8, #f0525a);
-    -webkit-mask: radial-gradient(closest-side, transparent 66%, #000 68%);
-    mask: radial-gradient(closest-side, transparent 66%, #000 68%);
-  }
-  .wheel i {
-    position: absolute; left: 50%; top: 50%; width: 0.8rem; height: 0.8rem; margin: -0.4rem;
-    border-radius: 50%; background: var(--ink); border: 2px solid #fff;
-  }
+  /* Brightness is a fader in a slot */
+  .field { display: block; font-weight: 600; }
+  #bright { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 2.6rem; margin: 0.35rem 0 0; background: none; cursor: grab; }
+  #bright:active { cursor: grabbing; }
+  #bright::-webkit-slider-runnable-track { height: 0.8rem; border-radius: 1rem; background: linear-gradient(to right, #000, var(--full, #fff)); box-shadow: 0 0 0 1px #4a4a4e; }
+  #bright::-moz-range-track { height: 0.8rem; border-radius: 1rem; background: linear-gradient(to right, #000, var(--full, #fff)); box-shadow: 0 0 0 1px #4a4a4e; }
+  #bright::-webkit-slider-thumb { -webkit-appearance: none; width: 1.7rem; height: 2.4rem; margin-top: -0.8rem; border-radius: 7px; background: linear-gradient(to right, transparent 45%, #161616 45% 55%, transparent 55%), var(--cap); box-shadow: inset 0 2px 0 #fff, 0 4px 0 #7f7d78, 0 6px 8px #000; }
+  #bright::-moz-range-thumb { width: 1.7rem; height: 2.2rem; border: 0; border-radius: 7px; background: linear-gradient(to right, transparent 45%, #161616 45% 55%, transparent 55%), var(--cap); box-shadow: inset 0 2px 0 #fff, 0 4px 0 #7f7d78, 0 6px 8px #000; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+  #status:empty { display: none; }
+  #random { flex: 1; min-height: 3.7rem; font-size: 1.2rem; }
+  #dropper { min-height: 3.7rem; }
+  .partner-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.4rem; margin-top: 0.6rem; }
+  .partner-row .key { min-height: 2rem; padding: 0; border-radius: 8px; --depth: 4px; }
 
-  .palette { display: flex; margin-top: 1.1rem; height: 11rem; border-radius: 1.5rem; overflow: hidden; }
-  .palette button {
-    flex: 1; min-width: 0; border: 0; padding: 1rem 0.8rem; display: flex; align-items: flex-end;
-    font-weight: 600; font-size: 0.95rem; transition: flex-grow 0.25s;
-  }
-  .palette button:hover, .palette button:focus-visible { flex-grow: 1.5; }
-  .palette button:focus-visible { outline-offset: -7px; outline-color: currentColor; border-radius: 1.5rem; }
+  /* Middle: the poster you paint */
+  .stage { display: grid; place-items: center; perspective: 1400px; min-width: 0; align-self: stretch; }
+  .hint { position: relative; margin-top: 1.1rem; text-align: center; color: #d3d1cc; }
+  .stand { width: min(100%, calc((100vh - 15.5rem) * 0.75)); min-width: min(100%, 19rem); }
+  .poster { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; container-type: inline-size; background: var(--bg); color: var(--fg); transition: --bg 0.6s var(--smooth), --fg 0.6s var(--smooth); }
+  #big-poster { border-radius: 4px; cursor: var(--brush, crosshair); will-change: transform; transition: --bg 0.6s var(--smooth), --fg 0.6s var(--smooth); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 30px 70px rgb(0 0 0 / 0.6); }
+  .poster svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .poster svg [data-shape] { transition: fill 0.35s ease-out; }
+  #big-poster svg [data-shape] { transform-box: fill-box; transform-origin: center; }
+  #big-poster.new svg [data-shape] { animation: arrive 0.75s var(--smooth) backwards; animation-delay: calc(var(--n) * 45ms); }
+  @keyframes arrive { from { transform: translateY(28%) scale(0.86); opacity: 0; } }
+  .words { position: absolute; inset: 7cqw 7cqw auto; pointer-events: none; }
+  .ink { pointer-events: auto; }
+  .poster-title { display: block; font-weight: 800; font-size: calc(var(--size, 28) * 1cqw); line-height: 0.94; letter-spacing: -0.055em; overflow-wrap: anywhere; }
+  .poster-detail { display: block; margin-top: 4.5cqw; font-size: 4.6cqw; font-weight: 600; line-height: 1.25; }
 
-  /* Every readable pair is a tiny poster */
+  /* Right: the readability gauge and the paints */
+  .paint { display: grid; gap: 1.3rem; }
+  .gauge { display: grid; grid-template-columns: 11rem 1fr; gap: 1.1rem; align-items: center; }
+  .gauge svg { width: 100%; display: block; overflow: visible; }
+  #needle { transform-origin: 100px 100px; transform: rotate(var(--turn, -90deg)); transition: transform 0.9s cubic-bezier(0.25, 1.25, 0.4, 1); }
+  #score { font-size: 2.9rem; font-weight: 700; line-height: 1; letter-spacing: -0.05em; }
+  #verdict { font-weight: 700; line-height: 1.2; margin-top: 0.3rem; transition: color 0.5s; }
+  .verdict-any { color: #57d987; } .verdict-big { color: #ffc53d; } .verdict-none { color: #ff7a6b; }
+  .paints { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; margin-top: 0.8rem; }
+  .paints .key { min-height: 4rem; padding: 0; }
+  .paints .key.down::after { content: ""; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--on-cap); }
+  .holding { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.7rem; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1rem; }
+  .actions .key { padding: 0 0.6rem; }
+  .plain { background: none; font-weight: 600; color: #d3d1cc; padding: 0.3rem 0; transition: color 0.25s; }
+  .plain:hover { color: #fff; text-decoration: underline; text-underline-offset: 0.25em; }
+  .holding b { display: block; font-size: 1.5rem; line-height: 1.1; }
+
+  /* Bottom: palette types */
+  .types { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.8rem; padding: 0 clamp(1.25rem, 2.6vw, 2.5rem) 1.5rem; border: 0; margin: 0; min-width: 0; }
+  .types .key { justify-content: flex-start; align-items: center; gap: 0.9rem; padding: 0.7rem; text-align: left; white-space: normal; cursor: pointer; }
+  .types input { position: absolute; opacity: 0; pointer-events: none; }
+  .types .poster { flex: none; width: 4.1rem; aspect-ratio: 1; border-radius: 7px; }
+  .types strong { display: block; font-size: 1.1rem; line-height: 1.2; }
+  .types .meaning { display: block; font-size: 0.875rem; font-weight: 500; line-height: 1.3; color: var(--quiet); }
+  .types .key.dark:has(:checked) { --cap: #f3f2ef; --on-cap: #161616; }
+  .types .key:has(:checked) .meaning { color: #55534f; }
+  .types .key:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 4px; }
+
+  .below { padding: 3.5rem clamp(1.25rem, 2.6vw, 2.5rem) 3rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem; max-width: 90rem; }
+  .title-box { display: grid; gap: 0.6rem; max-width: 34rem; font-weight: 700; font-size: 1.4rem; letter-spacing: -0.03em; }
+  #title-input { letter-spacing: -0.01em; width: 100%; height: 3.4rem; padding: 0 1.1rem; border: 0; border-radius: 12px; background: rgb(0 0 0 / 0.42); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); font-size: 1.2rem; }
   .group + .group { margin-top: 2.5rem; }
-  .pairs { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 1.4rem 1rem; }
-  .try {
-    width: 100%; aspect-ratio: 4 / 5; padding: 0.9rem; border: 0; border-radius: 0.35rem; overflow: hidden;
-    display: flex; flex-direction: column; justify-content: space-between; text-align: left;
-    transition: transform 0.2s;
-  }
-  .try:hover { transform: rotate(-1.5deg) scale(1.03); }
-  .try[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 3px; }
-  .mini-title {
-    font-family: var(--display); font-weight: 800; font-stretch: 75%; font-size: 1.85rem; line-height: 0.92; letter-spacing: -0.02em;
-    overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: 0.1em;
-  }
-  .score { font-weight: 600; font-size: 1.05rem; }
-  .copies { display: flex; justify-content: space-between; margin-top: 0.4rem; }
-  .copy { border: 0; background: none; padding: 0.3rem 0; font-size: 0.875rem; font-weight: 500; color: var(--quiet); }
-  .copy:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+  .pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem; margin-top: 1.2rem; }
+  .pairs .key { flex-direction: column; align-items: flex-start; justify-content: space-between; height: 6.6rem; padding: 0.85rem; white-space: normal; text-align: left; }
+  .mini-title { font-weight: 700; font-size: 1.2rem; line-height: 1.05; letter-spacing: -0.04em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .mini-title.long { font-size: 0.95rem; }
 
-  .title-field input {
-    display: block; width: 100%; height: 3.25rem; margin-top: 0.9rem; padding: 0 1.25rem;
-    border: 0; border-radius: 1.65rem; background: var(--tint); font-size: 1.1rem; font-weight: 500;
-  }
-  #status { margin-top: 0.6rem; font-weight: 600; }
-  #status .solid { margin-top: 0.8rem; display: block; }
-  #toast {
-    position: fixed; z-index: 2; left: 50%; bottom: 1.75rem; transform: translateX(-50%);
-    background: var(--ink); color: #fff; padding: 0.75rem 1.35rem; border-radius: 1.5rem; font-weight: 600; visibility: hidden;
-  }
+  #status:not(:empty) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; font-weight: 600; }
+  #toast { position: fixed; z-index: 2; left: 50%; bottom: 1.75rem; transform: translateX(-50%); background: #fff; color: #161616; padding: 0.7rem 1.2rem; border-radius: 10px; font-weight: 700; visibility: hidden; }
   #toast.show { visibility: visible; }
-  footer { margin-top: 3.5rem; font-size: 0.95rem; color: var(--quiet); max-width: 60ch; }
+  footer { color: var(--quiet); max-width: 72ch; }
 
-  @media (max-width: 860px) {
-    .page { display: flex; flex-direction: column; }
-    .side { display: contents; }
-    .intro { order: 1; padding: 1.75rem 1.25rem; }
-    .preview { order: 2; position: relative; height: 36rem; min-height: 0; }
-    .work { order: 3; margin: 2.5rem 1.25rem 0; }
-    footer { order: 4; margin: 3rem 1.25rem 2rem; }
-    .poster-title { font-size: clamp(4rem, 23vw, 8rem); }
-    .poster-title.long { font-size: clamp(2.6rem, 13vw, 5rem); }
+  @media (max-width: 1180px) {
+    .machine { grid-template-columns: 19rem minmax(0, 1fr); min-height: 0; align-items: start; }
+    .paint { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    .stand { width: min(100%, 26rem); }
+    .types { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
   }
-  @media (max-width: 520px) {
-    h1 { font-size: 2.2rem; }
-    #big-wheel { margin: 0 auto; }
-    .palette { flex-direction: column; height: auto; }
-    .palette button { min-height: 3.6rem; align-items: center; padding: 0 1.25rem; }
+  @media (max-width: 760px) {
+    .machine { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+    #big-wheel { width: 16rem; height: 16rem; }
+    .paint { grid-template-columns: minmax(0, 1fr); }
+    .types { grid-template-columns: minmax(0, 1fr); }
     .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .space { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, #big-poster.new svg [data-shape] { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<div class="page">
-  <aside class="preview" aria-label="Poster preview">
-    <svg id="art" viewBox="0 0 600 500" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
-    <div class="poster-words">
-      <p class="poster-title" id="poster-title">Hack night</p>
-      <p class="poster-detail">Thursday at 7 pm. Snacks included.</p>
-    </div>
-    <div class="verdict">
-      <p id="preview-note"></p>
-      <button class="solid" id="swap" type="button">Swap colours</button>
-    </div>
-  </aside>
+<canvas id="light" width="96" height="60" aria-hidden="true"></canvas>
+<main>
+  <div class="machine">
+    <div id="status" role="status"></div>
 
-  <main class="side">
-    <header class="intro">
+    <section class="choose" aria-label="Your colour">
       <h1>Poster colour checker</h1>
-      <p>Pick one colour. You get a matching palette, and you find out which pairs people can actually read.</p>
-    </header>
+      <div id="big-wheel" role="slider" tabindex="0" aria-label="Colour wheel. Left and right change the colour, up and down change how strong it is." aria-valuemin="0" aria-valuemax="360">
+        <div id="handle"></div>
+      </div>
+      <div class="code">
+        <input type="color" id="picker" value="#7b2d8e" aria-label="Open your computer's colour picker" title="Open your computer's colour picker">
+        <input type="text" id="hex" value="#7B2D8E" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Colour code" aria-describedby="hex-error">
+      </div>
+      <p id="hex-error" role="alert" hidden>Use 6 characters from 0–9 and A–F, like 7B2D8E.</p>
+      <label class="field">Brightness
+        <input type="range" id="bright" min="0" max="100" value="56">
+      </label>
+      <div id="partners" hidden>
+        <p id="partners-title"></p>
+        <div class="partner-row" id="partner-row"></div>
+      </div>
+      <div class="row">
+        <button class="key" id="random" type="button">Shuffle</button>
+        <button class="key" id="dropper" type="button" hidden title="Pick a colour from anywhere on your screen">Pick from screen</button>
+      </div>
+    </section>
 
-    <div class="work">
-      <section>
-        <h2><label for="hex">Your colour</label></h2>
-        <div class="choose">
-          <div id="big-wheel" role="slider" tabindex="0" aria-label="Colour wheel. Left and right change the colour, up and down change how strong it is." aria-valuemin="0" aria-valuemax="360">
-            <div id="handle"></div>
-          </div>
-          <div class="choose-side">
-            <div class="code">
-              <input type="color" id="picker" value="#7b2d8e" aria-label="Open your computer's colour picker" title="Open your computer's colour picker">
-              <input type="text" id="hex" value="#7B2D8E" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="hex-error">
-            </div>
-            <label class="field">Brightness
-              <input type="range" id="bright" min="0" max="100" value="56">
-            </label>
-            <div class="quick">
-              <button class="soft" id="dropper" type="button" hidden>Pick from screen</button>
-              <button class="soft" id="random" type="button">Surprise me</button>
-            </div>
-          </div>
+    <section class="stage" id="stage" aria-label="Your poster">
+      <div class="stand">
+        <div class="poster" id="big-poster"></div>
+        <p class="hint">Pick a paint, then click any part of the poster.</p>
+      </div>
+    </section>
+
+    <section class="paint" aria-label="Paints and readability">
+      <div>
+        <div class="gauge">
+          <svg viewBox="0 0 200 112" aria-hidden="true">
+            <g fill="none" stroke-width="15"><path id="zone-none" stroke="#ff7a6b"/><path id="zone-big" stroke="#ffc53d"/><path id="zone-any" stroke="#57d987"/></g>
+            <g id="needle"><path d="M97 100 L100 26 L103 100 Z" fill="#fff"/></g>
+            <circle cx="100" cy="100" r="9" fill="#fff"/>
+          </svg>
+          <div aria-live="polite"><p id="score"></p><p id="verdict"></p></div>
         </div>
-        <p id="hex-error" role="alert" hidden>Use 6 characters from 0–9 and A–F, like 7B2D8E.</p>
-      </section>
+        <div class="row" style="margin-top:1.1rem">
+          <button class="key" id="fix" type="button">Make it readable</button>
+          <button class="key dark" id="swap" type="button">Swap</button>
+        </div>
+      </div>
+      <div>
+        <div class="holding" style="margin:0"><h2 id="palette-title"></h2><button class="plain" id="copy-all" type="button">Copy all codes</button></div>
+        <div class="paints" id="paints"></div>
+        <div class="holding">
+          <p><b id="holding-code"></b><span class="quiet" id="holding-name"></span></p>
+          <button class="key" id="copy" type="button">Copy code</button>
+        </div>
+        <div class="actions">
+          <button class="key dark" id="fill-background" type="button">Paint background</button>
+          <button class="key dark" id="fill-title" type="button">Paint text</button>
+          <button class="key dark" id="remix" type="button">Remix art</button>
+          <button class="key dark" id="undo" type="button">Undo</button>
+        </div>
+      </div>
+    </section>
+  </div>
 
-      <fieldset>
-        <legend><h2>Palette type</h2></legend>
-        <div class="modes" id="modes"></div>
-      </fieldset>
+  <fieldset class="types" id="types"><legend class="quiet" style="padding:0 0 .6rem;font-weight:600">Palette type</legend></fieldset>
 
-      <section>
-        <h2>Your palette</h2>
-        <p class="quiet">Click a colour to copy its code.</p>
-        <div id="status" role="status"></div>
-        <div class="palette" id="palette"></div>
-      </section>
-
-      <section class="title-field">
-        <h2><label for="title-input">Your poster title</label></h2>
-        <input type="text" id="title-input" value="Hack night" maxlength="60" autocomplete="off">
-      </section>
-
-      <section id="results"></section>
-    </div>
-
-    <footer>Palettes come from <a href="https://www.thecolorapi.com">The Color API</a>. Scores are contrast ratios: 4.5 or more is readable for any text, and 3 or more is fine for big titles.</footer>
-  </main>
-</div>
+  <div class="below">
+    <label class="title-box">Your poster title
+      <input type="text" id="title-input" value="Your poster" maxlength="60" autocomplete="off">
+    </label>
+    <section id="results"></section>
+    <footer>Matching colours come from <a href="https://www.thecolorapi.com">The Color API</a>. Light tints and dark shades are mixed here from your colour. The gauge shows the contrast ratio: 4.5 or more is readable for any text, and 3 or more is fine for big titles.<span class="space"> Tip: press the space bar to shuffle.</span></footer>
+  </div>
+</main>
 <div id="toast" role="status"></div>
 
 <script>
 // ---------------------------------------------------------------
-// The same tool as palette.py, written in JavaScript.
+// The same idea as palette.py, written in JavaScript.
 // ---------------------------------------------------------------
 
-// Each type has a name for people, an explanation, and the angles
-// between its dots and your colour on the little colour wheel.
 const MODES = {
-  "monochrome": { label: "Monochrome", angles: [0], meaning: "One colour, lighter to darker. Calm and hard to get wrong." },
-  "analogic":   { label: "Analogic", angles: [-30, 0, 30], meaning: "Neighbours on the colour wheel, like purple, pink and red. Soft and blended." },
-  "complement": { label: "Complement", angles: [0, 180], meaning: "Built around the opposite colour on the wheel. Bold." },
-  "triad":      { label: "Triad", angles: [0, 120, 240], meaning: "Three colours spaced evenly around the wheel. Bright and playful." },
-  "quad":       { label: "Quad", angles: [0, 90, 180, 270], meaning: "Four colours spaced around the wheel. The most variety, and the hardest to balance." },
+  "monochrome": { label: "Monochrome", meaning: "One colour, light to dark" },
+  "analogic":   { label: "Analogic", meaning: "Neighbours on the wheel, soft" },
+  "complement": { label: "Complement", meaning: "Opposites on the wheel, bold" },
+  "triad":      { label: "Triad", meaning: "Three evenly spaced, playful" },
+  "quad":       { label: "Quad", meaning: "Four around the wheel, busy" },
 };
+
+// Black, white and grey have no colour of their own, so the API can only
+// answer with more greys. For those, we build from one of these instead.
+const PARTNERS = { "#F2B705": "yellow", "#FF6B35": "orange", "#E63946": "red", "#F78FB3": "pink", "#9B5DE5": "purple", "#3A86FF": "blue", "#2EC4B6": "teal", "#A7D129": "lime" };
 
 // What the page currently shows
 let base = "#7B2D8E";
+let partner = "#F78FB3";
 let mode = "monochrome";
-let palette = [];
-let poster = { background: "#7B2D8E", text: "#FFFFFF" };
+let palettes = {};             // one list of colours for each palette type
+let poster = { background: "#7B2D8E", text: "#FFFFFF", shapes: [] };
+let paint = "#7B2D8E";         // the colour you're holding
+let history = [];              // earlier versions of the poster, for Undo
 let requestNumber = 0;
+const names = {};              // the name of each colour, such as "Eminence"
+const saved = {};              // answers we already have, so we don't ask twice
 
 const find = (id) => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // --- The three functions from palette.py -----------------------
 
 async function getPalette(hexCode, mode, count) {
+  const key = hexCode + mode + count;
+  if (saved[key]) return saved[key];
   const params = new URLSearchParams({ hex: hexCode.replace("#", ""), mode: mode, count: count });
   const response = await fetch("https://www.thecolorapi.com/scheme?" + params, {
     signal: AbortSignal.timeout(10000),       // give up after 10 seconds
   });
   if (!response.ok) throw new Error("The Color API answered " + response.status);
   const data = await response.json();
-  return data.colors.map((colour) => colour.hex.value.toUpperCase());
+  if (data.seed && data.seed.name) names[hexCode] = data.seed.name.value;
+  saved[key] = data.colors.map((colour) => {
+    const code = colour.hex.value.toUpperCase();
+    if (colour.name) names[code] = names[code] || colour.name.value;
+    return code;
+  });
+  return saved[key];
 }
 
 function brightness(hexCode) {
@@ -312,6 +312,46 @@ function contrast(colour1, colour2) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
+// --- Building a useful palette ---------------------------------
+
+// How far apart two colours are, from 0 (identical) to about 441
+function distance(colour1, colour2) {
+  const parts = [1, 3, 5].map((i) => parseInt(colour1.slice(i, i + 2), 16) - parseInt(colour2.slice(i, i + 2), 16));
+  return Math.hypot(...parts);
+}
+
+// Black, white and grey: hardly any colour, or too dark to see it
+function isNeutral(hexCode) {
+  const { strength, bright } = hexToWheel(hexCode);
+  return strength < 0.12 || bright < 0.13;
+}
+
+// The API often answers with several near-copies of your own colour.
+// Keep your colour, keep what's really different, then add a light tint
+// and a dark shade so there is always something readable.
+function buildPalette(answer, mode) {
+  const neutral = isNeutral(base);
+  const seed = neutral ? partner : base;
+  if (mode === "monochrome") {
+    const nearest = answer.reduce((a, b) => distance(a, seed) < distance(b, seed) ? a : b);
+    const shades = answer.map((colour) => colour === nearest ? seed : colour);
+    return neutral ? [base, ...shades] : shades;
+  }
+  const colours = neutral ? [base, seed] : [base];
+  for (const colour of answer) {
+    if (colours.every((other) => distance(colour, other) > 38)) colours.push(colour);
+  }
+  const { hue } = hexToWheel(seed);
+  const light = wheelToHex({ hue: hue, strength: 0.13, bright: 0.98 });
+  const dark = wheelToHex({ hue: hue, strength: 0.72, bright: 0.2 });
+  names[light] = "Light tint";
+  names[dark] = "Dark shade";
+  for (const extra of [light, dark]) {
+    if (colours.every((other) => distance(extra, other) > 45)) colours.push(extra);
+  }
+  return colours;
+}
+
 // --- Helpers ---------------------------------------------------
 
 const isHex = (text) => /^#[0-9A-F]{6}$/.test(text);
@@ -319,6 +359,7 @@ const isPlain = (colour) => colour === "#FFFFFF" || colour === "#000000";
 const labelColour = (hexCode) => contrast(hexCode, "#FFFFFF") >= contrast(hexCode, "#000000") ? "#FFFFFF" : "#000000";
 // Round down, so a 4.49 never shows up as a passing 4.5
 const showRatio = (ratio) => (Math.floor(ratio * 10) / 10).toFixed(1);
+const posterTitle = () => find("title-input").value.trim() || "Your title";
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -342,7 +383,7 @@ async function copy(hexCode) {
 }
 
 // Compare every pair once, like the nested loop in palette.py
-function findPairs() {
+function findPairs(palette) {
   const colours = [...new Set([base, ...palette, "#FFFFFF", "#000000"])];
   const pairs = [];
   for (let i = 0; i < colours.length; i++) {
@@ -352,14 +393,290 @@ function findPairs() {
       if (isPlain(one) && isPlain(two)) continue;   // black on white isn't news
       const ratio = contrast(one, two);
       if (ratio < 3) continue;
-      // Colour goes behind black or white text; otherwise the darker one goes behind
-      const swap = isPlain(one) || (!isPlain(two) && brightness(one) > brightness(two));
+      // Your colour goes behind. Otherwise black or white is the text,
+      // and between two colours the darker one goes behind.
+      const swap = one !== base && (isPlain(one) || (!isPlain(two) && brightness(one) > brightness(two)));
       pairs.push({ background: swap ? two : one, text: swap ? one : two, ratio: ratio });
     }
   }
-  // Pairs made only of palette colours come first
-  const usesPlain = (pair) => isPlain(pair.background) || isPlain(pair.text);
-  return pairs.sort((a, b) => usesPlain(a) - usesPlain(b) || b.ratio - a.ratio);
+  // First your colour with a palette colour, then other palette pairs,
+  // then pairs that need plain black or white
+  const extra = (colour) => isPlain(colour) && !palette.includes(colour);
+  const rank = (pair) => extra(pair.background) || extra(pair.text) ? 2 : pair.background === base ? 0 : 1;
+  return pairs.sort((a, b) => rank(a) - rank(b) || b.ratio - a.ratio);
+}
+
+// The pair a poster starts with: your colour behind the most readable text
+function bestPair(palette) {
+  const readable = findPairs(palette).filter((pair) => pair.ratio >= 4.5);
+  return readable.find((pair) => pair.background === base) || readable[0];
+}
+
+// --- Drawing posters -------------------------------------------
+
+const circle = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"`;
+const path = (d) => `<path d="${d}"`;
+const QUARTERS = ["M0 0H150A150 150 0 0 1 0 150Z", "M150 0V150A150 150 0 0 1 0 0Z", "M150 150H0A150 150 0 0 1 150 0Z", "M0 150V0A150 150 0 0 1 150 150Z"];
+
+// The artwork for each palette type, as a list of shapes on a page
+// 600 wide and 800 tall. Every shape can be painted on its own.
+const ART = {
+  "monochrome": [376, 301, 226, 151, 76].map((r) => circle(300, 800, r)),
+  "analogic": [0, 1, 2, 3, 4].map((i) => {
+    const y = 520 + i * 56;
+    return path(`M0 ${y} C 90 ${y - 95}, 200 ${y - 80}, 300 ${y} S 510 ${y + 85}, 600 ${y - 20} V800 H0 Z`);
+  }),
+  "complement": [path("M300 425 A258 258 0 0 0 300 941 Z"), path("M300 425 A258 258 0 0 1 300 941 Z"), path("M300 554 A129 129 0 0 1 300 812 Z"), path("M300 554 A129 129 0 0 0 300 812 Z")],
+  "triad": [circle(450, 490, 58), path("M-70 800 L165 440 L400 800 Z"), path("M200 800 L425 580 L650 800 Z"), path("M80 800 L255 660 L430 800 Z")],
+  "quad": Array.from({ length: 12 }, (_, n) => `<path transform="translate(${n % 4 * 150} ${425 + Math.floor(n / 4) * 150})" d="${QUARTERS[(n + Math.floor(n / 4) * 3) % 4]}"`),
+};
+
+// Choose a colour for every shape, skipping any that would disappear
+function colourShapes(type, palette, background) {
+  let colours = palette.filter((colour) => distance(colour, background) > 40);
+  if (type === "monochrome") colours = [...colours].sort((a, b) => contrast(a, background) - contrast(b, background));
+  if (!colours.length) colours = [labelColour(background)];
+  // Neighbouring tiles look better when each row starts on a new colour
+  return ART[type].map((_, i) => colours[(type === "quad" ? i + Math.floor(i / 4) : i) % colours.length]);
+}
+
+const drawShapes = (type, colours) => ART[type].map((shape, i) =>
+  shape + ` data-shape="${i}" style="--n:${i}" fill="${colours[i]}"/>`).join("");
+
+// --- Drawing the page ------------------------------------------
+
+function setUpTypes() {
+  for (const [name, info] of Object.entries(MODES)) {
+    const key = make("label", "key dark");
+    const radio = make("input");
+    radio.type = "radio";
+    radio.name = "mode";
+    radio.checked = name === mode;
+    radio.addEventListener("change", () => { mode = name; newPoster(true); });
+    const picture = make("span", "poster");
+    picture.id = "example-" + name;
+    const words = make("span");
+    words.append(make("strong", "", info.label), make("span", "meaning", info.meaning));
+    key.append(radio, picture, words);
+    find("types").append(key);
+  }
+}
+
+// The little pictures use the real palettes, so what you see is what you get
+function drawTypes() {
+  for (const [name, palette] of Object.entries(palettes)) {
+    const picture = find("example-" + name);
+    picture.style.setProperty("--bg", base);
+    const colours = colourShapes(name, palette, base);
+    if (!picture.firstChild) picture.innerHTML = `<svg viewBox="100 405 395 395" aria-hidden="true">${drawShapes(name, colours)}</svg>`;
+    picture.querySelectorAll("[data-shape]").forEach((shape, i) => shape.setAttribute("fill", colours[i]));
+  }
+}
+
+// Start a fresh poster from the chosen palette
+function newPoster(newArt) {
+  if (!palettes[mode]) return;
+  const pair = bestPair(palettes[mode]);
+  poster = { background: pair.background, text: pair.text, shapes: colourShapes(mode, palettes[mode], pair.background) };
+  paint = palettes[mode].find((colour) => colour !== base) || base;
+  history = [];
+  find("random").style.setProperty("--cap", base);
+  find("random").style.setProperty("--on-cap", labelColour(base));
+  find("palette-title").textContent = MODES[mode].label + " paints";
+  drawPaints();
+  drawPairs();
+  drawPoster(newArt);
+  fitTitle();
+}
+
+function drawPoster(isNew) {
+  const element = find("big-poster");
+  element.style.setProperty("--bg", poster.background);
+  element.style.setProperty("--fg", poster.text);
+  const shapes = element.querySelectorAll("[data-shape]");
+  if (isNew || shapes.length !== poster.shapes.length) {
+    element.innerHTML = `<svg viewBox="0 0 600 800" aria-hidden="true">${drawShapes(mode, poster.shapes)}</svg>`;
+    const words = make("span", "words");
+    const lines = [make("span", "poster-title"), make("span", "poster-detail")];
+    lines[0].append(make("span", "ink"));
+    lines[1].append(make("span", "ink", "Date, time and place"));
+    words.append(...lines);
+    element.append(words);
+    element.classList.remove("new");
+    void element.offsetWidth;                  // lets the entrance play again
+    element.classList.add("new");
+    fitTitle();
+  } else {
+    shapes.forEach((shape, i) => shape.setAttribute("fill", poster.shapes[i]));
+  }
+  drawGauge();
+  find("undo").disabled = !history.length;
+  for (const key of document.querySelectorAll("[data-pair]")) key.classList.toggle("down", key.dataset.pair === poster.background + poster.text);
+}
+
+// Make the title as big as it can be without touching the artwork
+function fitTitle() {
+  const element = find("big-poster");
+  const title = posterTitle();
+  const words = element.querySelector(".words");
+  if (!words) return;
+  words.querySelector(".ink").textContent = title;
+  const longest = Math.max(...title.split(/\s+/).map((word) => word.length));
+  let size = Math.min(25, 146 / Math.min(longest, 16), 95 / Math.sqrt(title.length));
+  element.style.setProperty("--size", size);
+  while (words.offsetHeight > element.offsetHeight * 0.46 && size > 6) {
+    size *= 0.95;
+    element.style.setProperty("--size", size);
+  }
+  for (const mini of document.querySelectorAll(".mini-title")) {
+    mini.textContent = title;
+    mini.classList.toggle("long", title.length > 14);
+  }
+}
+
+// The gauge runs from 1 to 21. It's stretched so the part that
+// matters, around 3 to 4.5, sits near the middle.
+const gaugeAngle = (ratio) => Math.log(ratio) / Math.log(21) * 180 - 90;
+
+function setUpGauge() {
+  const arc = (from, to) => {
+    const point = (ratio) => {
+      const angle = (gaugeAngle(ratio) - 90) * Math.PI / 180;
+      return `${(100 + 84 * Math.cos(angle)).toFixed(1)} ${(100 + 84 * Math.sin(angle)).toFixed(1)}`;
+    };
+    return `M${point(from)} A84 84 0 0 1 ${point(to)}`;
+  };
+  find("zone-none").setAttribute("d", arc(1, 2.93));
+  find("zone-big").setAttribute("d", arc(3.07, 4.4));
+  find("zone-any").setAttribute("d", arc(4.6, 21));
+}
+
+function drawGauge() {
+  const ratio = contrast(poster.background, poster.text);
+  const [level, words] = ratio >= 4.5 ? ["any", "Readable for any text"] : ratio >= 3 ? ["big", "Big titles only"] : ["none", "Too hard to read"];
+  find("needle").style.setProperty("--turn", gaugeAngle(ratio) + "deg");
+  find("score").textContent = showRatio(ratio);
+  find("verdict").textContent = words;
+  find("verdict").className = "verdict-" + level;
+  find("fix").disabled = ratio >= 4.5;
+}
+
+function drawPaints() {
+  const colours = [...new Set([...palettes[mode], "#FFFFFF", "#000000"])];
+  names["#FFFFFF"] = "White";
+  names["#000000"] = "Black";
+  const keys = [...find("paints").children];
+  keys.slice(colours.length).forEach((key) => key.remove());
+  colours.forEach((colour, i) => {
+    // Reuse the keys that are already there, so their colours blend
+    let key = keys[i];
+    if (!key) {
+      key = make("button", "key");
+      key.type = "button";
+      key.addEventListener("click", () => { paint = key.dataset.paint; holdPaint(); });
+      find("paints").append(key);
+    }
+    key.dataset.paint = colour;
+    key.style.setProperty("--cap", colour);
+    key.style.setProperty("--on-cap", labelColour(colour));
+    key.setAttribute("aria-label", `Pick up ${names[colour] || ""} ${colour}`);
+    key.title = `${names[colour] || ""} ${colour}`;
+  });
+  holdPaint();
+}
+
+// Show which paint you're holding, and turn the mouse pointer into it
+function holdPaint() {
+  for (const key of document.querySelectorAll("[data-paint]")) {
+    const held = key.dataset.paint === paint;
+    key.classList.toggle("down", held);
+    key.setAttribute("aria-pressed", held);
+  }
+  find("holding-code").textContent = paint;
+  find("holding-name").textContent = names[paint] || "Your colour";
+  const drop = `<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34'><circle cx='17' cy='17' r='12' fill='${paint}' stroke='white' stroke-width='3'/><circle cx='17' cy='17' r='14.5' fill='none' stroke='black' stroke-width='1.5'/></svg>`;
+  find("big-poster").style.setProperty("--brush", `url("data:image/svg+xml,${encodeURIComponent(drop)}") 17 17, crosshair`);
+}
+
+// Every change to the poster goes through here, so Undo always works
+function change(next) {
+  history.push(poster);
+  poster = { ...poster, ...next };
+  drawPoster();
+}
+
+function drawGroup(title, explanation, pairs) {
+  const group = make("div", "group");
+  const keys = make("div", "pairs");
+  for (const pair of pairs) {
+    const key = make("button", "key");
+    key.type = "button";
+    key.dataset.pair = pair.background + pair.text;
+    key.style.setProperty("--cap", pair.background);
+    key.style.setProperty("--on-cap", pair.text);
+    key.append(make("span", "mini-title"), make("span", "", showRatio(pair.ratio)));
+    key.setAttribute("aria-label", `Use ${pair.text} text on ${pair.background}, contrast ${showRatio(pair.ratio)}`);
+    key.addEventListener("click", () => {
+      change({ background: pair.background, text: pair.text, shapes: colourShapes(mode, palettes[mode], pair.background) });
+      find("stage").scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    });
+    keys.append(key);
+  }
+  group.append(make("h2", "", title), make("p", "quiet", explanation), keys);
+  return group;
+}
+
+function drawPairs() {
+  const pairs = findPairs(palettes[mode]);
+  const anyText = pairs.filter((pair) => pair.ratio >= 4.5);
+  const bigOnly = pairs.filter((pair) => pair.ratio < 4.5);
+  const groups = [drawGroup("Pairs that work for any text", "Press one to put it on your poster.", anyText)];
+  if (bigOnly.length) groups.push(drawGroup("Pairs for big titles only", "Too faint for dates and details.", bigOnly));
+  find("results").replaceChildren(...groups);
+}
+
+function drawPartners() {
+  const neutral = isNeutral(base);
+  find("partners").hidden = !neutral;
+  if (!neutral) return;
+  const { bright } = hexToWheel(base);
+  names[base] = bright < 0.2 ? "Black" : bright > 0.9 ? "White" : "Grey";
+  find("partners-title").textContent = names[base] + " goes with anything. Pair it with:";
+  find("partner-row").replaceChildren(...Object.entries(PARTNERS).map(([colour, name]) => {
+    const key = make("button", "key");
+    key.type = "button";
+    key.style.setProperty("--cap", colour);
+    key.title = name;
+    key.classList.toggle("down", colour === partner);
+    key.setAttribute("aria-label", "Pair with " + name);
+    key.setAttribute("aria-pressed", colour === partner);
+    key.addEventListener("click", () => { partner = colour; update(); });
+    return key;
+  }));
+}
+
+// --- Get all five palettes, then redraw everything -------------
+
+async function update() {
+  const thisRequest = ++requestNumber;
+  drawPartners();
+  const seed = isNeutral(base) ? partner : base;
+  find("status").textContent = "";
+  try {
+    const types = Object.keys(MODES);
+    const answers = await Promise.all(types.map((type) => getPalette(seed, type, 5)));
+    if (thisRequest !== requestNumber) return;    // a newer colour was picked
+    palettes = Object.fromEntries(types.map((type, i) => [type, buildPalette(answers[i], type)]));
+    drawTypes();
+    newPoster();
+  } catch (error) {
+    if (thisRequest !== requestNumber) return;
+    console.error(error);
+    const retry = make("button", "key", "Try again");
+    retry.type = "button";
+    retry.addEventListener("click", update);
+    find("status").replaceChildren("Couldn’t reach The Color API, so this palette doesn’t match your colour yet. Check your connection. ", retry);
+  }
 }
 
 // --- The colour wheel ------------------------------------------
@@ -389,7 +706,7 @@ function hexToWheel(hexCode) {
     else hue = 60 * ((red - green) / range + 4);
     hue = (hue + 360) % 360;
   }
-  return { hue: hue, strength: most > 0 ? range / most : wheel.strength, bright: most };
+  return { hue: hue, strength: most > 0 ? range / most : 0, bright: most };
 }
 
 function drawWheel() {
@@ -403,11 +720,10 @@ function drawWheel() {
   find("bright").style.setProperty("--full", wheelToHex({ ...wheel, bright: 1 }));
   find("big-wheel").setAttribute("aria-valuenow", Math.round(wheel.hue));
   find("big-wheel").setAttribute("aria-valuetext", `${hexCode}, strength ${Math.round(wheel.strength * 100)}%`);
-  find("modes").style.setProperty("--hue", wheel.hue + "deg");
 }
 
-// While you drag, only the picker changes. The API is asked for a
-// palette once you stop, so it doesn't get hundreds of requests.
+// While you drag, only the picker changes. The API is asked once you
+// stop, so it doesn't get hundreds of requests.
 let settleTimer;
 function moveWheel(change, wait) {
   wheel = { ...wheel, ...change };
@@ -423,202 +739,15 @@ function pointOnWheel(event) {
   const box = find("big-wheel").getBoundingClientRect();
   const x = event.clientX - box.left - box.width / 2;
   const y = event.clientY - box.top - box.height / 2;
-  moveWheel({
+  const change = {
     hue: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360,
     strength: Math.min(1, Math.hypot(x, y) / (box.width / 2)),
-  }, 250);
+  };
+  // At black, every spot on the wheel is black. Clicking the wheel means
+  // you want a colour, so turn the brightness up.
+  if (wheel.bright < 0.13) change.bright = 0.8;
+  moveWheel(change, 250);
 }
-
-// --- Drawing the page ------------------------------------------
-
-function drawModes() {
-  for (const [name, info] of Object.entries(MODES)) {
-    const row = make("label", "mode");
-    const radio = make("input");
-    radio.type = "radio";
-    radio.name = "mode";
-    radio.value = name;
-    radio.checked = name === mode;
-    radio.addEventListener("change", () => { mode = name; update(); });
-
-    const wheel = make("div", "wheel");
-    for (const angle of info.angles) {
-      const dot = make("i");
-      dot.style.transform = `rotate(calc(var(--hue, 288deg) + ${angle}deg)) translateY(-1.16rem)`;
-      wheel.append(dot);
-    }
-    const words = make("div");
-    words.append(radio, make("strong", "", info.label), make("span", "", info.meaning));
-    row.append(wheel, words);
-    find("modes").append(row);
-  }
-}
-
-function drawPalette() {
-  find("palette").replaceChildren(...palette.map((colour) => {
-    const button = make("button", "", colour);
-    button.type = "button";
-    button.style.background = colour;
-    button.style.color = labelColour(colour);
-    button.setAttribute("aria-label", "Copy " + colour);
-    button.addEventListener("click", () => copy(colour));
-    return button;
-  }));
-}
-
-function drawGroup(title, explanation, pairs) {
-  const group = make("div", "group");
-  const list = make("ul", "pairs");
-  for (const pair of pairs) {
-    const item = make("li");
-    const tryIt = make("button", "try");
-    tryIt.type = "button";
-    tryIt.style.background = pair.background;
-    tryIt.style.color = pair.text;
-    tryIt.append(make("span", "mini-title", posterTitle()), make("span", "score", showRatio(pair.ratio)));
-    tryIt.setAttribute("aria-label", `Show ${pair.text} text on ${pair.background}, contrast ${showRatio(pair.ratio)}`);
-    tryIt.dataset.pair = pair.background + pair.text;
-    tryIt.addEventListener("click", () => {
-      poster = { background: pair.background, text: pair.text };
-      drawPoster();
-      // On a phone the poster is further down, so bring it into view
-      if (window.innerWidth <= 860) document.querySelector(".preview").scrollIntoView();
-    });
-
-    const copies = make("div", "copies");
-    for (const colour of [pair.background, pair.text]) {
-      const button = make("button", "copy", colour);
-      button.type = "button";
-      button.setAttribute("aria-label", "Copy " + colour);
-      button.addEventListener("click", () => copy(colour));
-      copies.append(button);
-    }
-    item.append(tryIt, copies);
-    list.append(item);
-  }
-  group.append(make("h2", "", title), make("p", "quiet", explanation), list);
-  return group;
-}
-
-function drawResults(pairs) {
-  const anyText = pairs.filter((pair) => pair.ratio >= 4.5);
-  const bigOnly = pairs.filter((pair) => pair.ratio < 4.5);
-  const groups = [];
-  if (anyText.length) groups.push(drawGroup("Readable for any text", "Safe for titles, dates and small print. Click one to try it on the big poster.", anyText));
-  if (bigOnly.length) groups.push(drawGroup("Big titles only", "Fine for a large, bold title. Too faint for details.", bigOnly));
-  find("results").replaceChildren(...groups);
-}
-
-const posterTitle = () => find("title-input").value.trim() || "Your title";
-
-// Each palette type gets its own artwork. Every function returns SVG
-// shapes for a space 600 wide and 500 tall, using the list of colours c.
-const ART = {
-  "monochrome": (c) => [290, 232, 174, 116, 58].map((r, i) =>
-    `<circle cx="300" cy="500" r="${r * 1.35}" fill="${c[i]}"/>`),
-
-  "analogic": (c) => [0, 1, 2, 3, 4].map((i) => {
-    const y = 110 + i * 78;
-    return `<path fill="${c[i]}" d="M-300 ${y + 20} C -220 ${y + 90}, -150 ${y + 80}, -60 ${y} C 60 ${y - 105}, 210 ${y + 110}, 330 ${y} S 560 ${y - 90}, 700 ${y + 10} S 860 ${y + 70}, 940 ${y} V 520 H -300 Z"/>`;
-  }),
-
-  "complement": (c) => [
-    `<path fill="${c[0]}" d="M300 20 A240 240 0 0 0 300 500 Z"/>`,
-    `<path fill="${c[4]}" d="M300 20 A240 240 0 0 1 300 500 Z"/>`,
-    `<path fill="${c[3]}" d="M300 110 A150 150 0 0 0 300 410 Z"/>`,
-    `<path fill="${c[1]}" d="M300 110 A150 150 0 0 1 300 410 Z"/>`,
-    `<circle cx="300" cy="260" r="62" fill="${c[2]}"/>`],
-
-  "triad": (c) => [
-    `<path fill="${c[0]}" d="M-80 500 L130 90 L340 500 Z"/>`,
-    `<path fill="${c[1]}" d="M260 500 L470 90 L680 500 Z"/>`,
-    `<path fill="${c[2]}" d="M90 500 L300 190 L510 500 Z"/>`,
-    `<path fill="${c[3]}" d="M195 500 L300 345 L405 500 Z"/>`,
-    `<circle cx="300" cy="90" r="48" fill="${c[4]}"/>`],
-
-  "quad": (c) => {
-    const quarter = ["M0 0 H150 A150 150 0 0 1 0 150 Z", "M150 0 V150 A150 150 0 0 1 0 0 Z",
-                     "M150 150 H0 A150 150 0 0 1 150 0 Z", "M0 150 V0 A150 150 0 0 1 150 150 Z"];
-    const shapes = [];
-    for (let row = 0; row < 3; row++) {
-      for (let column = -2; column < 6; column++) {     // extra columns fill wide screens
-        const n = row * 4 + column + 5;
-        shapes.push(`<path transform="translate(${column * 150} ${50 + row * 150})" fill="${c[(n + row) % 5]}" d="${quarter[(column + 4 + row * 3) % 4]}"/>`);
-      }
-    }
-    return shapes;
-  },
-};
-
-function drawPoster() {
-  const page = document.documentElement.style;
-  page.setProperty("--poster-bg", poster.background);
-  page.setProperty("--poster-text", poster.text);
-
-  // Leave out the background colour so no shape disappears into it
-  const seen = palette.filter((colour) => colour !== poster.background);
-  const colours = [0, 1, 2, 3, 4].map((i) => seen[i % seen.length]);
-  find("art").innerHTML = seen.length ? ART[mode](colours).join("") : "";
-
-  const ratio = contrast(poster.background, poster.text);
-  const verdict = ratio >= 4.5 ? "Readable for any text" : "Big titles only";
-  find("preview-note").replaceChildren(make("b", "", `${verdict}, ${showRatio(ratio)}`), make("br"), `${poster.text} on ${poster.background}`);
-
-  const pressed = [poster.background + poster.text, poster.text + poster.background];
-  for (const button of document.querySelectorAll(".try")) {
-    button.setAttribute("aria-pressed", pressed.includes(button.dataset.pair));
-  }
-}
-
-// Tint the whole page with the chosen colour. Buttons need white text
-// on them, so they use the first colour dark enough for that.
-function drawTheme() {
-  const dark = [base, ...palette].find((colour) => contrast(colour, "#FFFFFF") >= 4.5);
-  document.documentElement.style.setProperty("--base", base);
-  document.documentElement.style.setProperty("--accent", dark || "#2B2730");
-}
-
-function drawTitle() {
-  const title = posterTitle();
-  find("poster-title").textContent = title;
-  find("poster-title").classList.toggle("long", title.length > 14);
-  for (const mini of document.querySelectorAll(".mini-title")) mini.textContent = title;
-}
-
-// --- Get a palette, then redraw everything ---------------------
-
-async function update() {
-  const thisRequest = ++requestNumber;
-  find("status").textContent = "Getting your palette…";
-  try {
-    const colours = await getPalette(base, mode, 5);
-    if (thisRequest !== requestNumber) return;    // a newer choice was made
-    palette = colours;
-    find("status").textContent = "";
-    const pairs = findPairs();
-    // Start the poster on a pair that works for small text too
-    const first = pairs.find((pair) => pair.ratio >= 4.5);
-    poster = { background: first.background, text: first.text };
-    drawTheme();
-    drawPalette();
-    drawResults(pairs);
-    drawPoster();
-  } catch (error) {
-    if (thisRequest !== requestNumber) return;
-    console.error(error);
-    palette = [];
-    find("palette").replaceChildren();
-    find("results").replaceChildren();
-    poster = { background: base, text: labelColour(base) };
-    drawPoster();
-    const retry = make("button", "solid", "Try again");
-    retry.type = "button";
-    retry.addEventListener("click", update);
-    find("status").replaceChildren("Couldn’t reach The Color API. Check your connection, then try again.", retry);
-  }
-}
-
-// --- Listen for the person using the page ----------------------
 
 function setBase(text, fromWheel) {
   clearTimeout(settleTimer);
@@ -638,8 +767,11 @@ function setBase(text, fromWheel) {
   update();
 }
 
+// --- Listen for the person using the page ----------------------
+
 find("picker").addEventListener("change", (event) => setBase(event.target.value));
 find("hex").addEventListener("change", (event) => setBase(event.target.value));
+find("bright").addEventListener("input", (event) => moveWheel({ bright: event.target.value / 100 }, 250));
 
 find("big-wheel").addEventListener("pointerdown", (event) => {
   find("big-wheel").setPointerCapture(event.pointerId);
@@ -659,13 +791,22 @@ find("big-wheel").addEventListener("keydown", (event) => {
   event.preventDefault();
   moveWheel(steps[event.key], 500);
 });
-find("bright").addEventListener("input", (event) => moveWheel({ bright: event.target.value / 100 }, 250));
 
-find("random").addEventListener("click", () => moveWheel({
+const shuffle = () => moveWheel({
   hue: Math.random() * 360,
   strength: 0.45 + Math.random() * 0.5,
-  bright: 0.4 + Math.random() * 0.5,
-}, 0));
+  bright: 0.4 + Math.random() * 0.55,
+}, 0);
+find("random").addEventListener("click", shuffle);
+
+// The space bar shuffles too, unless you're using a control
+document.addEventListener("keydown", (event) => {
+  if (event.code !== "Space" || event.repeat || event.target.closest("input, button, label, a, [role=slider]")) return;
+  event.preventDefault();
+  find("random").classList.add("down");
+  setTimeout(() => find("random").classList.remove("down"), 120);
+  shuffle();
+});
 
 // Only some browsers, such as Chrome and Edge, can pick from the screen
 if ("EyeDropper" in window) {
@@ -678,13 +819,112 @@ if ("EyeDropper" in window) {
   });
 }
 
-find("title-input").addEventListener("input", drawTitle);
-find("swap").addEventListener("click", () => {
-  poster = { background: poster.text, text: poster.background };
+find("title-input").addEventListener("input", fitTitle);
+
+// Painting: whatever you click takes the colour you're holding
+find("big-poster").addEventListener("click", (event) => {
+  if (!palettes[mode]) return;
+  const shape = event.target.closest("[data-shape]");
+  if (shape) {
+    const shapes = [...poster.shapes];
+    shapes[shape.dataset.shape] = paint;
+    change({ shapes: shapes });
+  } else if (event.target.closest(".ink")) {
+    change({ text: paint });
+  } else {
+    change({ background: paint });
+  }
+});
+find("fill-background").addEventListener("click", () => change({ background: paint }));
+find("fill-title").addEventListener("click", () => change({ text: paint }));
+find("swap").addEventListener("click", () => change({ background: poster.text, text: poster.background }));
+find("remix").addEventListener("click", () => {
+  const colours = palettes[mode].filter((colour) => distance(colour, poster.background) > 40);
+  if (!colours.length) return;
+  // Pick at random, but never the same colour twice in a row
+  let last = "";
+  change({ shapes: poster.shapes.map(() => {
+    const choices = colours.filter((colour) => colour !== last);
+    last = (choices.length ? choices : colours)[Math.floor(Math.random() * (choices.length || 1))];
+    return last;
+  }) });
+});
+find("undo").addEventListener("click", () => {
+  if (!history.length) return;
+  poster = history.pop();
   drawPoster();
 });
+// Keep the background, and switch to the most readable text in the palette
+find("fix").addEventListener("click", () => {
+  const choices = [...palettes[mode], "#FFFFFF", "#000000"];
+  change({ text: choices.reduce((a, b) => contrast(b, poster.background) > contrast(a, poster.background) ? b : a) });
+});
+find("copy").addEventListener("click", () => copy(paint));
+find("copy-all").addEventListener("click", () => copy(palettes[mode].join(", ")));
 
-drawModes();
+// --- The light behind the page ---------------------------------
+// Five soft blobs drift slowly, and their colours melt towards the
+// palette. The canvas is tiny and gets stretched, which keeps it fast.
+const light = find("light").getContext("2d");
+const blobs = [0, 1, 2, 3, 4].map((i) => ({ colour: [0, 0, 0], x: 48, y: 30, turn: i * 1.26 }));
+const mouse = { x: 0.5, y: 0.5 };
+addEventListener("pointermove", (event) => { mouse.x = event.clientX / innerWidth; mouse.y = event.clientY / innerHeight; });
+
+let lastShine = 0;
+
+function shine(time) {
+  requestAnimationFrame(shine);
+  if (time - lastShine < (calm ? 400 : 45)) return;    // about 20 times a second is plenty
+  lastShine = time;
+  const t = time / 1000;
+  const colours = [poster.background, ...poster.shapes].filter((colour, i, all) => all.indexOf(colour) === i);
+  light.globalCompositeOperation = "source-over";
+  light.fillStyle = "#000";
+  light.fillRect(0, 0, 96, 60);
+  light.globalCompositeOperation = "lighter";
+  blobs.forEach((blob, i) => {
+    const goal = colours[i % colours.length];
+    blob.colour = blob.colour.map((value, n) => value + (parseInt(goal.slice(1 + n * 2, 3 + n * 2), 16) - value) * (calm ? 1 : 0.07));
+    const x = 48 + Math.cos(blob.turn + t * 0.07) * 38 + (mouse.x - 0.5) * (8 + i * 4);
+    const y = 30 + Math.sin(blob.turn * 1.7 + t * 0.09) * 24 + (mouse.y - 0.5) * (6 + i * 2);
+    blob.x += (x - blob.x) * (calm ? 1 : 0.1);
+    blob.y += (y - blob.y) * (calm ? 1 : 0.1);
+    const [red, green, blue] = blob.colour.map(Math.round);
+    const glow = light.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, 40);
+    glow.addColorStop(0, `rgb(${red} ${green} ${blue} / 0.34)`);
+    glow.addColorStop(0.5, `rgb(${red} ${green} ${blue} / 0.1)`);
+    glow.addColorStop(1, `rgb(${red} ${green} ${blue} / 0)`);
+    light.fillStyle = glow;
+    light.fillRect(0, 0, 96, 60);
+  });
+}
+requestAnimationFrame(shine);
+
+// The poster leans towards your mouse. It glides there a little on each
+// frame, and stops working once it arrives.
+if (!calm && matchMedia("(hover: hover)").matches) {
+  const goal = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
+  let gliding = false;
+  const glide = () => {
+    lean.x += (goal.x - lean.x) * 0.12;
+    lean.y += (goal.y - lean.y) * 0.12;
+    gliding = Math.abs(goal.x - lean.x) + Math.abs(goal.y - lean.y) > 0.02;
+    find("big-poster").style.transform = `rotateX(${lean.x.toFixed(2)}deg) rotateY(${lean.y.toFixed(2)}deg)`;
+    if (gliding) requestAnimationFrame(glide);
+  };
+  const leanTo = (x, y) => {
+    goal.x = x;
+    goal.y = y;
+    if (!gliding) { gliding = true; requestAnimationFrame(glide); }
+  };
+  find("stage").addEventListener("pointermove", (event) => {
+    leanTo((event.clientY / innerHeight - 0.5) * -8, (event.clientX / innerWidth - 0.5) * 18);
+  });
+  find("stage").addEventListener("pointerleave", () => leanTo(0, 0));
+}
+
+setUpTypes();
+setUpGauge();
 wheel = hexToWheel(base);
 drawWheel();
 update();
