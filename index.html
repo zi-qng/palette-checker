@@ -7,195 +7,206 @@
 <meta name="description" content="Pick one colour, get a matching palette, and see which pairs people can actually read on a poster.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Figtree:wght@400;500;600&display=swap">
 <style>
+  /* These colours change with the palette. See drawPoster and drawTheme. */
   :root {
-    --wall: #dfe5ea;
-    --paper: #ffffff;
-    --ink: #17212b;
-    --quiet: #4b5966;
-    --line: #a9b5c0;
-    --poster-bg: #7b2d8e;
+    --base: #7b2d8e;
+    --accent: #7b2d8e;
+    --poster-bg: #270f2c;
     --poster-text: #ffffff;
+    --tint: color-mix(in srgb, var(--base) 9%, white);
+    --edge: color-mix(in srgb, var(--base) 24%, white);
+    --ink: color-mix(in srgb, var(--base) 16%, #17141a);
+    --quiet: color-mix(in srgb, var(--base) 14%, #55525c);
+    --display: "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", sans-serif;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    background: var(--wall);
-    color: var(--ink);
-    font: 400 1rem/1.5 "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+    margin: 0; background: #fff; color: var(--ink);
+    font: 400 1rem/1.5 Figtree, "Avenir Next", "Segoe UI", sans-serif;
   }
   button, input { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   h1, h2, p { margin: 0; }
-  h1 { font-size: clamp(2.1rem, 5vw, 3.2rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.025em; }
-  h2 { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+  h1, h2 { font-family: var(--display); font-weight: 700; line-height: 1.05; letter-spacing: -0.015em; }
+  h1 { font-size: 2.6rem; }
+  h2 { font-size: 1.5rem; }
   .quiet { color: var(--quiet); }
+  a { color: inherit; text-underline-offset: 0.2em; }
+  [hidden] { display: none !important; }
 
-  .page {
-    max-width: 1160px;
-    margin: 0 auto;
-    padding: clamp(1.25rem, 4vw, 3.5rem);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 390px);
-    gap: 2.5rem clamp(2rem, 6vw, 5rem);
-    align-items: start;
-  }
-  .intro p { margin-top: 0.8rem; max-width: 46ch; font-size: 1.1rem; }
-  .work { display: grid; gap: 2.5rem; margin-top: 2.25rem; }
-  .work h2 + p { margin-top: 0.25rem; }
+  .page { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
 
-  /* Colour input */
-  .colour-row { display: flex; gap: 0.75rem; margin-top: 0.75rem; }
-  #picker {
-    width: 4.5rem; height: 3.25rem; padding: 0;
-    border: 2px solid var(--ink); background: none; cursor: pointer;
+  /* The poster fills the left side */
+  .preview {
+    position: sticky; top: 0; height: 100vh; min-height: 34rem; overflow: hidden;
+    background: var(--poster-bg); color: var(--poster-text);
+    transition: background-color 0.45s, color 0.45s;
   }
-  #picker::-webkit-color-swatch-wrapper { padding: 0; }
-  #picker::-webkit-color-swatch { border: 0; }
-  #picker::-moz-color-swatch { border: 0; }
-  #hex {
-    width: 9.5rem; height: 3.25rem; padding: 0 0.9rem;
-    border: 2px solid var(--ink); border-radius: 0; background: var(--paper);
-    font-size: 1.2rem; font-weight: 600;
+  .poster-words { position: relative; padding: clamp(1.75rem, 4vw, 3.75rem); }
+  .poster-title {
+    font-family: var(--display); font-weight: 800; font-stretch: 75%;
+    font-size: clamp(4rem, 10.2vw, 9.5rem); line-height: 0.86; letter-spacing: -0.012em;
+    overflow-wrap: anywhere; text-wrap: balance;
   }
-  #hex-error { margin-top: 0.5rem; font-weight: 600; color: #9b1c1c; }
+  .poster-title.long { font-size: clamp(2.8rem, 5.8vw, 5.6rem); line-height: 0.9; }
+  .poster-detail { margin-top: 1.4rem; font-size: clamp(1.05rem, 1.5vw, 1.35rem); font-weight: 500; }
+  #art { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; display: block; overflow: visible; }
+  .verdict {
+    position: absolute; left: 1.25rem; right: 1.25rem; bottom: 1.25rem;
+    display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.25rem;
+    background: #fff; color: var(--ink); border-radius: 1.75rem;
+  }
+  .verdict p { flex: 1; line-height: 1.35; }
+  .verdict b { font-weight: 600; }
 
-  /* Colour wheel */
-  .choose { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: center; margin-top: 0.9rem; }
-  .choose .colour-row { margin-top: 0; }
-  .choose-side { display: grid; gap: 1.1rem; flex: 1 1 15rem; min-width: 0; }
+  /* Controls on the right */
+  .side { padding: clamp(1.75rem, 4vw, 3.75rem); max-width: 47rem; }
+  .intro p { margin-top: 0.7rem; max-width: 44ch; font-size: 1.1rem; color: var(--quiet); }
+  .work { display: grid; gap: 3rem; margin-top: 2.75rem; }
+  .work h2 + p { margin-top: 0.35rem; }
+
+  .choose { display: flex; flex-wrap: wrap; gap: 1.5rem 2.25rem; align-items: center; margin-top: 1.25rem; }
+  .choose-side { display: grid; gap: 1.25rem; flex: 1 1 15rem; min-width: 0; }
   #big-wheel {
-    position: relative; flex: none; width: 13.5rem; height: 13.5rem; border-radius: 50%;
+    position: relative; flex: none; width: 14rem; height: 14rem; border-radius: 50%;
     cursor: crosshair; touch-action: none;
     background:
       radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)),
       conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   }
-  #shade { position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: 0; }
   #handle {
-    position: absolute; width: 1.6rem; height: 1.6rem; margin: -0.8rem; border-radius: 50%;
-    border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink);
+    position: absolute; width: 2.1rem; height: 2.1rem; margin: -1.05rem; border-radius: 50%;
+    border: 4px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
   }
-  .bright { font-size: 0.95rem; display: block; }
+  .code {
+    display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem;
+    background: var(--tint); border-radius: 1.75rem;
+  }
+  #picker { width: 2.7rem; height: 2.7rem; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; flex: none; }
+  #picker::-webkit-color-swatch-wrapper { padding: 0; }
+  #picker::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  #picker::-moz-color-swatch { border: 0; border-radius: 50%; }
+  #hex { flex: 1; min-width: 0; height: 2.7rem; padding: 0 1rem 0 0; border: 0; background: none; font-size: 1.25rem; font-weight: 600; }
+  #hex:focus { outline: none; }
+  .code:has(#hex:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #hex-error { margin-top: 0.9rem; font-weight: 600; color: #a31621; }
+  .field { display: block; font-weight: 500; }
   #bright {
-    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 1.4rem; margin: 0.4rem 0 0;
-    border: 2px solid var(--ink); background: linear-gradient(to right, #000, var(--full, #fff)); cursor: pointer;
+    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 1.1rem; margin: 0.65rem 0 0;
+    border-radius: 1rem; background: linear-gradient(to right, #000, var(--full, #fff)); cursor: pointer;
   }
-  #bright::-webkit-slider-thumb { -webkit-appearance: none; width: 0.85rem; height: 1.9rem; background: #fff; border: 3px solid var(--ink); }
-  #bright::-moz-range-thumb { width: 0.5rem; height: 1.6rem; border-radius: 0; background: #fff; border: 3px solid var(--ink); }
+  #bright::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--now, #7b2d8e); border: 4px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.45); }
+  #bright::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--now, #7b2d8e); border: 4px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.45); }
   .quick { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .plain { height: 2.75rem; padding: 0 0.9rem; border: 2px solid var(--ink); background: none; font-weight: 600; }
-  .plain:hover { background: var(--paper); }
+  .soft, .solid { height: 2.7rem; padding: 0 1.15rem; border: 0; border-radius: 1.35rem; font-weight: 600; white-space: nowrap; }
+  .soft { background: var(--tint); }
+  .soft:hover { background: var(--edge); }
+  .solid { background: var(--accent); color: #fff; }
+  .solid:hover { filter: brightness(1.15); }
 
-  /* Palette types */
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   legend { padding: 0; }
-  .modes { margin-top: 0.75rem; border-top: 1px solid var(--line); }
+  .modes { margin: 0.9rem -0.9rem 0; }
   .mode {
-    display: grid; grid-template-columns: 2.75rem 1fr; gap: 1rem; align-items: center;
-    padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--line); cursor: pointer;
+    display: grid; grid-template-columns: 2.75rem 1fr; gap: 1.1rem; align-items: center;
+    padding: 0.7rem 0.9rem; border-radius: 1.1rem; cursor: pointer;
   }
   .mode input { position: absolute; opacity: 0; pointer-events: none; }
-  .mode:hover { background: #ebeff2; }
-  .mode:has(:checked) { background: var(--paper); box-shadow: inset 5px 0 0 var(--ink); }
-  .mode:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
-  .mode strong { display: block; font-weight: 600; line-height: 1.3; }
-  .mode span { display: block; font-size: 0.95rem; line-height: 1.4; color: var(--quiet); }
+  .mode:hover { background: color-mix(in srgb, var(--tint) 55%, white); }
+  .mode:has(:checked) { background: var(--tint); }
+  .mode:has(:focus-visible) { outline: 3px solid var(--accent); }
+  .mode strong { display: block; font-weight: 600; font-size: 1.05rem; line-height: 1.3; }
+  .mode span { display: block; line-height: 1.4; color: var(--quiet); }
   .wheel { position: relative; width: 2.75rem; height: 2.75rem; }
   .wheel::before {
     content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
-    -webkit-mask: radial-gradient(closest-side, transparent 64%, #000 66%);
-    mask: radial-gradient(closest-side, transparent 64%, #000 66%);
+    background: conic-gradient(#f0525a, #f7d154, #58c472, #4cc9d6, #5b73e8, #d568d8, #f0525a);
+    -webkit-mask: radial-gradient(closest-side, transparent 66%, #000 68%);
+    mask: radial-gradient(closest-side, transparent 66%, #000 68%);
   }
   .wheel i {
-    position: absolute; left: 50%; top: 50%; width: 0.72rem; height: 0.72rem; margin: -0.36rem;
-    border-radius: 50%; background: var(--ink); border: 2px solid var(--paper);
+    position: absolute; left: 50%; top: 50%; width: 0.8rem; height: 0.8rem; margin: -0.4rem;
+    border-radius: 50%; background: var(--ink); border: 2px solid #fff;
   }
 
-  /* Palette */
-  .palette { display: flex; margin-top: 0.9rem; height: 9.5rem; }
+  .palette { display: flex; margin-top: 1.1rem; height: 11rem; border-radius: 1.5rem; overflow: hidden; }
   .palette button {
-    flex: 1; min-width: 0; border: 0; padding: 0.7rem 0.6rem;
-    display: flex; align-items: flex-end;
-    font-weight: 600; font-size: 0.95rem; text-align: left;
-    transition: flex-grow 0.2s;
+    flex: 1; min-width: 0; border: 0; padding: 1rem 0.8rem; display: flex; align-items: flex-end;
+    font-weight: 600; font-size: 0.95rem; transition: flex-grow 0.25s;
   }
-  .palette button:hover, .palette button:focus-visible { flex-grow: 1.35; }
-  .palette button:focus-visible { outline-offset: -6px; outline-color: currentColor; }
+  .palette button:hover, .palette button:focus-visible { flex-grow: 1.5; }
+  .palette button:focus-visible { outline-offset: -7px; outline-color: currentColor; border-radius: 1.5rem; }
 
-  /* Pairs */
-  .pairs { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-  .pairs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; }
+  /* Every readable pair is a tiny poster */
+  .group + .group { margin-top: 2.5rem; }
+  .pairs { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 1.4rem 1rem; }
   .try {
-    border: 0; padding: 0.75rem 1rem; text-align: left;
-    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
-    font-size: 1.1rem; font-weight: 600;
+    width: 100%; aspect-ratio: 4 / 5; padding: 0.9rem; border: 0; border-radius: 0.35rem; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between; text-align: left;
+    transition: transform 0.2s;
   }
-  .try[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
-  .copies { display: flex; gap: 0.35rem; }
-  .copy {
-    border: 0; background: none; padding: 0.55rem 0.45rem; min-width: 5.4rem;
-    font-size: 0.95rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em;
+  .try:hover { transform: rotate(-1.5deg) scale(1.03); }
+  .try[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .mini-title {
+    font-family: var(--display); font-weight: 800; font-stretch: 75%; font-size: 1.85rem; line-height: 0.92; letter-spacing: -0.02em;
+    overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: 0.1em;
   }
-  .copy:hover { background: var(--paper); }
-  .group + .group { margin-top: 1.75rem; }
+  .score { font-weight: 600; font-size: 1.05rem; }
+  .copies { display: flex; justify-content: space-between; margin-top: 0.4rem; }
+  .copy { border: 0; background: none; padding: 0.3rem 0; font-size: 0.875rem; font-weight: 500; color: var(--quiet); }
+  .copy:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
 
-  /* The poster */
-  .preview { position: sticky; top: 2rem; }
-  .poster {
-    position: relative; overflow: hidden; aspect-ratio: 3 / 4; padding: 9%;
-    background: var(--poster-bg); color: var(--poster-text);
-    box-shadow: 0 1px 1px rgb(23 33 43 / 0.35), 0 22px 34px -18px rgb(23 33 43 / 0.55);
+  .title-field input {
+    display: block; width: 100%; height: 3.25rem; margin-top: 0.9rem; padding: 0 1.25rem;
+    border: 0; border-radius: 1.65rem; background: var(--tint); font-size: 1.1rem; font-weight: 500;
   }
-  .poster-title {
-    font-size: clamp(2.4rem, 5.2vw, 3.5rem); font-weight: 800; line-height: 0.95; letter-spacing: -0.03em;
-    overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
-    padding-bottom: 0.08em;
-  }
-  .poster-detail { margin-top: 0.7rem; font-size: 1rem; }
-  .poster svg { position: absolute; left: 0; bottom: 0; width: 100%; display: block; }
-  .preview-note { margin-top: 1.1rem; }
-  .preview-tools { display: flex; gap: 0.75rem; margin-top: 0.9rem; align-items: flex-end; }
-  .preview-tools label { flex: 1; min-width: 0; font-size: 0.95rem; }
-  .preview-tools input {
-    display: block; width: 100%; height: 2.75rem; margin-top: 0.25rem; padding: 0 0.7rem;
-    border: 2px solid var(--ink); border-radius: 0; background: var(--paper);
-  }
-  .solid { height: 2.75rem; padding: 0 1rem; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font-weight: 600; white-space: nowrap; }
-  .solid:hover { background: #2c3c4b; }
-
   #status { margin-top: 0.6rem; font-weight: 600; }
-  #status .solid { margin-top: 0.6rem; display: block; }
+  #status .solid { margin-top: 0.8rem; display: block; }
   #toast {
-    position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%);
-    background: var(--ink); color: var(--paper); padding: 0.7rem 1.1rem; font-weight: 600;
-    visibility: hidden;
+    position: fixed; z-index: 2; left: 50%; bottom: 1.75rem; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 0.75rem 1.35rem; border-radius: 1.5rem; font-weight: 600; visibility: hidden;
   }
   #toast.show { visibility: visible; }
-  footer { grid-column: 1 / -1; font-size: 0.95rem; color: var(--quiet); }
-  a { color: inherit; }
-  [hidden] { display: none !important; }
+  footer { margin-top: 3.5rem; font-size: 0.95rem; color: var(--quiet); max-width: 60ch; }
 
-  @media (max-width: 820px) {
-    .page { grid-template-columns: minmax(0, 1fr); }
-    .preview { position: static; max-width: 420px; }
+  @media (max-width: 860px) {
+    .page { display: flex; flex-direction: column; }
+    .side { display: contents; }
+    .intro { order: 1; padding: 1.75rem 1.25rem; }
+    .preview { order: 2; position: relative; height: 36rem; min-height: 0; }
+    .work { order: 3; margin: 2.5rem 1.25rem 0; }
+    footer { order: 4; margin: 3rem 1.25rem 2rem; }
+    .poster-title { font-size: clamp(4rem, 23vw, 8rem); }
+    .poster-title.long { font-size: clamp(2.6rem, 13vw, 5rem); }
   }
   @media (max-width: 520px) {
+    h1 { font-size: 2.2rem; }
+    #big-wheel { margin: 0 auto; }
     .palette { flex-direction: column; height: auto; }
-    .palette button { min-height: 3.25rem; align-items: center; padding: 0 1rem; }
-    .pairs li { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .pairs { gap: 0.9rem; }
-    .copy { text-align: left; padding-left: 0; margin-right: 1rem; }
+    .palette button { min-height: 3.6rem; align-items: center; padding: 0 1.25rem; }
+    .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="page">
-  <main>
+  <aside class="preview" aria-label="Poster preview">
+    <svg id="art" viewBox="0 0 600 500" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+    <div class="poster-words">
+      <p class="poster-title" id="poster-title">Hack night</p>
+      <p class="poster-detail">Thursday at 7 pm. Snacks included.</p>
+    </div>
+    <div class="verdict">
+      <p id="preview-note"></p>
+      <button class="solid" id="swap" type="button">Swap colours</button>
+    </div>
+  </aside>
+
+  <main class="side">
     <header class="intro">
       <h1>Poster colour checker</h1>
       <p>Pick one colour. You get a matching palette, and you find out which pairs people can actually read.</p>
@@ -204,23 +215,21 @@
     <div class="work">
       <section>
         <h2><label for="hex">Your colour</label></h2>
-        <p class="quiet">Drag on the wheel, or paste a code.</p>
         <div class="choose">
           <div id="big-wheel" role="slider" tabindex="0" aria-label="Colour wheel. Left and right change the colour, up and down change how strong it is." aria-valuemin="0" aria-valuemax="360">
-            <div id="shade"></div>
             <div id="handle"></div>
           </div>
           <div class="choose-side">
-            <div class="colour-row">
+            <div class="code">
               <input type="color" id="picker" value="#7b2d8e" aria-label="Open your computer's colour picker" title="Open your computer's colour picker">
               <input type="text" id="hex" value="#7B2D8E" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="hex-error">
             </div>
-            <label class="bright">Brightness
+            <label class="field">Brightness
               <input type="range" id="bright" min="0" max="100" value="56">
             </label>
             <div class="quick">
-              <button class="plain" id="dropper" type="button" hidden>Pick from screen</button>
-              <button class="plain" id="random" type="button">Surprise me</button>
+              <button class="soft" id="dropper" type="button" hidden>Pick from screen</button>
+              <button class="soft" id="random" type="button">Surprise me</button>
             </div>
           </div>
         </div>
@@ -239,26 +248,16 @@
         <div class="palette" id="palette"></div>
       </section>
 
+      <section class="title-field">
+        <h2><label for="title-input">Your poster title</label></h2>
+        <input type="text" id="title-input" value="Hack night" maxlength="60" autocomplete="off">
+      </section>
+
       <section id="results"></section>
     </div>
+
+    <footer>Palettes come from <a href="https://www.thecolorapi.com">The Color API</a>. Scores are contrast ratios: 4.5 or more is readable for any text, and 3 or more is fine for big titles.</footer>
   </main>
-
-  <aside class="preview" aria-label="Poster preview">
-    <div class="poster">
-      <p class="poster-title" id="poster-title">Hack night</p>
-      <p class="poster-detail">Thursday at 7 pm. Snacks included.</p>
-      <svg viewBox="0 0 300 150" aria-hidden="true" id="rings"></svg>
-    </div>
-    <p class="preview-note" id="preview-note"></p>
-    <div class="preview-tools">
-      <label>Poster title
-        <input type="text" id="title-input" value="Hack night" maxlength="40">
-      </label>
-      <button class="solid" id="swap" type="button">Swap colours</button>
-    </div>
-  </aside>
-
-  <footer>Palettes come from <a href="https://www.thecolorapi.com">The Color API</a>. Readable means a contrast ratio of at least 4.5 for any text, or 3 for big titles.</footer>
 </div>
 <div id="toast" role="status"></div>
 
@@ -399,8 +398,8 @@ function drawWheel() {
   find("handle").style.left = 50 + 50 * wheel.strength * Math.sin(angle) + "%";
   find("handle").style.top = 50 - 50 * wheel.strength * Math.cos(angle) + "%";
   find("handle").style.background = hexCode;
-  find("shade").style.opacity = 1 - wheel.bright;
   find("bright").value = Math.round(wheel.bright * 100);
+  find("bright").style.setProperty("--now", hexCode);
   find("bright").style.setProperty("--full", wheelToHex({ ...wheel, bright: 1 }));
   find("big-wheel").setAttribute("aria-valuenow", Math.round(wheel.hue));
   find("big-wheel").setAttribute("aria-valuetext", `${hexCode}, strength ${Math.round(wheel.strength * 100)}%`);
@@ -445,7 +444,7 @@ function drawModes() {
     const wheel = make("div", "wheel");
     for (const angle of info.angles) {
       const dot = make("i");
-      dot.style.transform = `rotate(calc(var(--hue, 288deg) + ${angle}deg)) translateY(-1.13rem)`;
+      dot.style.transform = `rotate(calc(var(--hue, 288deg) + ${angle}deg)) translateY(-1.16rem)`;
       wheel.append(dot);
     }
     const words = make("div");
@@ -476,14 +475,14 @@ function drawGroup(title, explanation, pairs) {
     tryIt.type = "button";
     tryIt.style.background = pair.background;
     tryIt.style.color = pair.text;
-    tryIt.append(make("span", "", "Show on poster"), make("span", "", showRatio(pair.ratio)));
+    tryIt.append(make("span", "mini-title", posterTitle()), make("span", "score", showRatio(pair.ratio)));
     tryIt.setAttribute("aria-label", `Show ${pair.text} text on ${pair.background}, contrast ${showRatio(pair.ratio)}`);
     tryIt.dataset.pair = pair.background + pair.text;
     tryIt.addEventListener("click", () => {
       poster = { background: pair.background, text: pair.text };
       drawPoster();
       // On a phone the poster is further down, so bring it into view
-      if (window.innerWidth <= 820) document.querySelector(".preview").scrollIntoView();
+      if (window.innerWidth <= 860) document.querySelector(".preview").scrollIntoView();
     });
 
     const copies = make("div", "copies");
@@ -505,34 +504,85 @@ function drawResults(pairs) {
   const anyText = pairs.filter((pair) => pair.ratio >= 4.5);
   const bigOnly = pairs.filter((pair) => pair.ratio < 4.5);
   const groups = [];
-  if (anyText.length) groups.push(drawGroup("Readable for any text", "Safe for titles, dates and small print. Click a pair to see it on the poster.", anyText));
+  if (anyText.length) groups.push(drawGroup("Readable for any text", "Safe for titles, dates and small print. Click one to try it on the big poster.", anyText));
   if (bigOnly.length) groups.push(drawGroup("Big titles only", "Fine for a large, bold title. Too faint for details.", bigOnly));
   find("results").replaceChildren(...groups);
 }
 
-function drawPoster() {
-  document.documentElement.style.setProperty("--poster-bg", poster.background);
-  document.documentElement.style.setProperty("--poster-text", poster.text);
+const posterTitle = () => find("title-input").value.trim() || "Your title";
 
-  // Half circles made from the palette
-  const svg = "http://www.w3.org/2000/svg";
-  find("rings").replaceChildren(...palette.map((colour, i) => {
-    const circle = document.createElementNS(svg, "circle");
-    circle.setAttribute("cx", 150);
-    circle.setAttribute("cy", 150);
-    circle.setAttribute("r", 140 - i * 27);
-    circle.setAttribute("fill", colour);
-    return circle;
-  }));
+// Each palette type gets its own artwork. Every function returns SVG
+// shapes for a space 600 wide and 500 tall, using the list of colours c.
+const ART = {
+  "monochrome": (c) => [290, 232, 174, 116, 58].map((r, i) =>
+    `<circle cx="300" cy="500" r="${r * 1.35}" fill="${c[i]}"/>`),
+
+  "analogic": (c) => [0, 1, 2, 3, 4].map((i) => {
+    const y = 110 + i * 78;
+    return `<path fill="${c[i]}" d="M-300 ${y + 20} C -220 ${y + 90}, -150 ${y + 80}, -60 ${y} C 60 ${y - 105}, 210 ${y + 110}, 330 ${y} S 560 ${y - 90}, 700 ${y + 10} S 860 ${y + 70}, 940 ${y} V 520 H -300 Z"/>`;
+  }),
+
+  "complement": (c) => [
+    `<path fill="${c[0]}" d="M300 20 A240 240 0 0 0 300 500 Z"/>`,
+    `<path fill="${c[4]}" d="M300 20 A240 240 0 0 1 300 500 Z"/>`,
+    `<path fill="${c[3]}" d="M300 110 A150 150 0 0 0 300 410 Z"/>`,
+    `<path fill="${c[1]}" d="M300 110 A150 150 0 0 1 300 410 Z"/>`,
+    `<circle cx="300" cy="260" r="62" fill="${c[2]}"/>`],
+
+  "triad": (c) => [
+    `<path fill="${c[0]}" d="M-80 500 L130 90 L340 500 Z"/>`,
+    `<path fill="${c[1]}" d="M260 500 L470 90 L680 500 Z"/>`,
+    `<path fill="${c[2]}" d="M90 500 L300 190 L510 500 Z"/>`,
+    `<path fill="${c[3]}" d="M195 500 L300 345 L405 500 Z"/>`,
+    `<circle cx="300" cy="90" r="48" fill="${c[4]}"/>`],
+
+  "quad": (c) => {
+    const quarter = ["M0 0 H150 A150 150 0 0 1 0 150 Z", "M150 0 V150 A150 150 0 0 1 0 0 Z",
+                     "M150 150 H0 A150 150 0 0 1 150 0 Z", "M0 150 V0 A150 150 0 0 1 150 150 Z"];
+    const shapes = [];
+    for (let row = 0; row < 3; row++) {
+      for (let column = -2; column < 6; column++) {     // extra columns fill wide screens
+        const n = row * 4 + column + 5;
+        shapes.push(`<path transform="translate(${column * 150} ${50 + row * 150})" fill="${c[(n + row) % 5]}" d="${quarter[(column + 4 + row * 3) % 4]}"/>`);
+      }
+    }
+    return shapes;
+  },
+};
+
+function drawPoster() {
+  const page = document.documentElement.style;
+  page.setProperty("--poster-bg", poster.background);
+  page.setProperty("--poster-text", poster.text);
+
+  // Leave out the background colour so no shape disappears into it
+  const seen = palette.filter((colour) => colour !== poster.background);
+  const colours = [0, 1, 2, 3, 4].map((i) => seen[i % seen.length]);
+  find("art").innerHTML = seen.length ? ART[mode](colours).join("") : "";
 
   const ratio = contrast(poster.background, poster.text);
-  const verdict = ratio >= 4.5 ? "Readable for any text." : "Use this for big titles only.";
-  find("preview-note").textContent = `${poster.text} on ${poster.background} scores ${showRatio(ratio)}. ${verdict}`;
+  const verdict = ratio >= 4.5 ? "Readable for any text" : "Big titles only";
+  find("preview-note").replaceChildren(make("b", "", `${verdict}, ${showRatio(ratio)}`), make("br"), `${poster.text} on ${poster.background}`);
 
   const pressed = [poster.background + poster.text, poster.text + poster.background];
   for (const button of document.querySelectorAll(".try")) {
     button.setAttribute("aria-pressed", pressed.includes(button.dataset.pair));
   }
+}
+
+// Tint the whole page with the chosen colour. Buttons need white text
+// on them, so they use the first colour dark enough for that.
+function drawTheme() {
+  const dark = [base, ...palette].find((colour) => contrast(colour, "#FFFFFF") >= 4.5);
+  document.documentElement.style.setProperty("--base", base);
+  document.documentElement.style.setProperty("--accent", dark || "#2B2730");
+}
+
+function drawTitle() {
+  const title = posterTitle();
+  find("poster-title").textContent = title;
+  find("poster-title").classList.toggle("long", title.length > 14);
+  for (const mini of document.querySelectorAll(".mini-title")) mini.textContent = title;
 }
 
 // --- Get a palette, then redraw everything ---------------------
@@ -549,6 +599,7 @@ async function update() {
     // Start the poster on a pair that works for small text too
     const first = pairs.find((pair) => pair.ratio >= 4.5);
     poster = { background: first.background, text: first.text };
+    drawTheme();
     drawPalette();
     drawResults(pairs);
     drawPoster();
@@ -627,9 +678,7 @@ if ("EyeDropper" in window) {
   });
 }
 
-find("title-input").addEventListener("input", (event) => {
-  find("poster-title").textContent = event.target.value || "Your title";
-});
+find("title-input").addEventListener("input", drawTitle);
 find("swap").addEventListener("click", () => {
   poster = { background: poster.text, text: poster.background };
   drawPoster();
